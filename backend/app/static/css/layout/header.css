@@ -19,9 +19,16 @@
   gap: 0.5rem;
 }
 
+.app-header-home {
+  display: flex;
+  flex-shrink: 0;
+}
+
 .app-header-logo {
+  width: 1.5rem;
   height: 1.5rem;
   margin-right: 0.5rem;
+  object-fit: contain;
 }
 
 .app-header-title {
@@ -36,6 +43,7 @@
 
 @media (min-width: 640px) {
   .app-header-logo {
+    width: 2rem;
     height: 2rem;
   }
 
