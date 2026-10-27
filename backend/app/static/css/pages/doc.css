@@ -83,20 +83,25 @@
   height: 1.25rem;
 }
 
-.doc-share-button {
+.doc-share-button,
+.doc-copy-button {
   cursor: pointer;
 }
 
-.doc-share-copied {
+.doc-share-copied,
+.doc-copy-copied {
   color: var(--color-success);
 }
 
 .doc-share-button .doc-share-copied,
-.doc-share-button.is-copied .doc-share-icon {
+.doc-share-button.is-copied .doc-share-icon,
+.doc-copy-button .doc-copy-copied,
+.doc-copy-button.is-copied .doc-copy-icon {
   display: none;
 }
 
-.doc-share-button.is-copied .doc-share-copied {
+.doc-share-button.is-copied .doc-share-copied,
+.doc-copy-button.is-copied .doc-copy-copied {
   display: block;
 }
 

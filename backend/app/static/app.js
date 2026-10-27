@@ -693,6 +693,31 @@ function showCopied(element) {
   setTimeout(() => element.classList.remove('is-copied'), COPIED_DURATION)
 }
 
+function showCopiedTooltip(button) {
+  const tooltip = button.parentElement
+  tooltip.classList.add('tooltip', 'tooltip-top-end', 'tooltip-open')
+  setTimeout(
+    () => tooltip.classList.remove('tooltip', 'tooltip-top-end', 'tooltip-open'),
+    COPIED_DURATION
+  )
+  showCopied(button)
+}
+
+async function copyMarkdown(button) {
+  // Pass the clipboard a promise so the copy keeps the click's user activation,
+  // which Safari requires, while the Markdown is being fetched.
+  const markdown = fetch(button.dataset.url).then(async (response) => {
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    return new Blob([await response.text()], { type: 'text/plain' })
+  })
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ 'text/plain': markdown })])
+    showCopiedTooltip(button)
+  } catch (error) {
+    console.error('Failed to copy Markdown:', error)
+  }
+}
+
 async function shareDocument(button) {
   const dialog = document.getElementById('share_dialog')
   if (dialog) {
@@ -716,13 +741,7 @@ async function shareDocument(button) {
   }
   try {
     await navigator.clipboard.writeText(url)
-    const tooltip = button.parentElement
-    tooltip.classList.add('tooltip', 'tooltip-left', 'tooltip-open')
-    setTimeout(
-      () => tooltip.classList.remove('tooltip', 'tooltip-left', 'tooltip-open'),
-      COPIED_DURATION
-    )
-    showCopied(button)
+    showCopiedTooltip(button)
   } catch (error) {
     console.error('Failed to copy link:', error)
   }
@@ -1500,6 +1519,7 @@ const actions = {
   'toggle-theme': toggleTheme,
   'open-search': openSearch,
   share: shareDocument,
+  'copy-markdown': copyMarkdown,
   'create-share-link': createShareLink,
   'copy-share-link': copyShareLink,
   'delete-share-link': deleteShareLink,

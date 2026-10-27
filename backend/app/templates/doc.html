@@ -25,6 +25,18 @@
         <a href="/_new?parent={{ doc.id }}" class="doc-title-action" title="Create child document">{{ icon('file-plus') }}</a>
         <a href="/_edit/{{ doc.id }}" class="doc-title-action" title="Edit document">{{ icon('pencil') }}</a>
         {% endif %}
+        <span class="doc-copy" data-tip="Markdown copied!">
+          <button
+            class="doc-title-action doc-copy-button"
+            data-action="copy-markdown"
+            data-url="{{ doc.urlpath }}.md"
+            title="Copy Markdown"
+            aria-label="Copy Markdown"
+          >
+            {{ icon('copy', 'doc-copy-icon') }}
+            {{ icon('check', 'doc-copy-copied') }}
+          </button>
+        </span>
         <span class="doc-share" data-tip="Link copied!">
           <button
             class="doc-title-action doc-share-button"

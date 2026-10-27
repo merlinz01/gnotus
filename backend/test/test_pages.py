@@ -94,6 +94,9 @@ async def test_doc_page(api_client: TestClient, docs: dict[str, Doc]):
     assert 'name="gnotus-partial-etag" content="&#34;' in html
     assert "/_static/gnotus.css?v=" in html
     assert "/_static/app.js?v=" in html
+    # The copy button fetches the document's Markdown version
+    assert 'data-action="copy-markdown"' in html
+    assert 'data-url="/guide.md"' in html
     # Public docs are indexable
     assert 'name="robots"' not in html
 

@@ -131,9 +131,8 @@
     transition: opacity 0.2s cubic-bezier(0.4, 0, 0.2, 1) 75ms;
   }
 
-  .tooltip-left[data-tip]::before {
-    inset: 50% calc(100% + 0.5rem) auto auto;
-    transform: translateY(-50%);
+  .tooltip-top-end[data-tip]::before {
+    inset: auto 0 calc(100% + 0.5rem) auto;
   }
 
   .tooltip[data-tip]:not([data-tip='']):is(.tooltip-open, :hover, :has(:focus-visible))::before {
