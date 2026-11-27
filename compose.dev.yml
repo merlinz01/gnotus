@@ -4,7 +4,7 @@ services:
   backend:
     build:
       context: .
-      dockerfile: Dockerfile.dev
+      dockerfile: dev.Dockerfile
     init: true
     depends_on:
       - search
@@ -20,7 +20,7 @@ services:
       - GNOTUS_MEILISEARCH_URL=http://search:7700
       - GNOTUS_MEILISEARCH_API_KEY=dev_meilisearch_api_key
     ports:
-      - "127.0.0.1:5173:8000"
+      - '127.0.0.1:5173:8000'
     volumes:
       - ./data:/data
       - .:/app
