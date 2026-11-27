@@ -26,6 +26,7 @@ class Settings(BaseSettings):
         env_file=".env",
         env_file_encoding="utf-8",
         env_prefix="GNOTUS_",
+        extra="ignore",
         nested_model_default_partial_update=True,
         secrets_dir=secrets_dir,
     )
