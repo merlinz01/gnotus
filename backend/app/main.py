@@ -11,6 +11,7 @@ from tortoise.contrib.fastapi import register_tortoise
 
 from .api import router
 from .pages import router as pages_router
+from .security_headers import SecurityHeadersMiddleware
 from .settings import TORTOISE_ORM, settings
 
 
@@ -69,6 +70,7 @@ app.add_middleware(
     header_name="x-csrftoken",
     sensitive_cookies={settings.session_cookie},
 )
+app.add_middleware(SecurityHeadersMiddleware)
 app.include_router(router)
 app.include_router(pages_router)
 register_tortoise(app, TORTOISE_ORM, add_exception_handlers=False)
