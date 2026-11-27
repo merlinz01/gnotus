@@ -34,6 +34,16 @@ def reset_rate_limit():
 
 
 @pytest.fixture(scope="function", autouse=True)
+def reset_doc_trees():
+    """
+    Fixture to forget the cached document trees before each test.
+    """
+    from app.pages.tree import invalidate_doc_trees
+
+    invalidate_doc_trees()
+
+
+@pytest.fixture(scope="function", autouse=True)
 async def reset_db(api_client):
     """
     Fixture to reset the database before each test.

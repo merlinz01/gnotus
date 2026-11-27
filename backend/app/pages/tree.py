@@ -1,6 +1,5 @@
-import hashlib
-import json
 from dataclasses import dataclass, field
+from typing import Any
 
 from ..models.doc import Doc
 from ..models.user import User
@@ -24,10 +23,13 @@ class DocNode:
 class DocTree:
     """
     The documents a user may see arranged as a tree, loaded with a single query.
+    Trees are cached and shared between requests, so they mustn't be changed.
     """
 
     nodes: dict[int, DocNode]
     home: DocNode | None
+    # The rendered sidebar outline, cached with the tree
+    rendered_outline: Any = None
 
     def parents(self, parent_id: int | None) -> list[DocNode]:
         """
@@ -72,15 +74,46 @@ class DocTree:
         return result
 
 
+# The cached trees for anonymous users (True) and logged-in users (False),
+# with the generation they were loaded in
+_cache: dict[bool, tuple[int, DocTree]] = {}
+_generation = 0
+
+
+def invalidate_doc_trees() -> None:
+    """
+    Forget the cached trees, so they're loaded again with the current documents.
+    Call it whenever a document's place in the tree, title, URL or visibility
+    changes. This only clears this process's cache, so the app must run in a
+    single process.
+    """
+    global _generation
+    _generation += 1
+    _cache.clear()
+
+
 async def load_doc_tree(user: User | None) -> DocTree:
     """
-    Load the documents the user may see. Anonymous users only get public
+    Get the documents the user may see. Anonymous users only get public
     documents, so private ones and their titles can't end up in their pages.
     Public documents under a private one are loaded, but aren't reachable
     from the home page, so they're left out of the outline.
     """
+    public_only = user is None
+    cached = _cache.get(public_only)
+    if cached is not None and cached[0] == _generation:
+        return cached[1]
+    generation = _generation
+    tree = await _load_doc_tree(public_only)
+    # Documents may have changed while loading, making the tree outdated
+    if generation == _generation:
+        _cache[public_only] = (generation, tree)
+    return tree
+
+
+async def _load_doc_tree(public_only: bool) -> DocTree:
     query = Doc.all()
-    if user is None:
+    if public_only:
         query = query.filter(public=True)
     rows = await query.order_by("order", "title").values(
         "id", "parent_id", "title", "urlpath", "public"
@@ -94,19 +127,3 @@ async def load_doc_tree(user: User | None) -> DocTree:
         elif node.parent_id in nodes:
             nodes[node.parent_id].children.append(node)
     return DocTree(nodes=nodes, home=home)
-
-
-def outline_version(outline: DocNode | None, user: User | None) -> str:
-    """
-    Get a version identifier for the sidebar, which changes whenever
-    the outline or anything else the sidebar shows changes.
-    """
-
-    def serialize(node: DocNode) -> list:
-        return [node.title, node.urlpath, [serialize(c) for c in node.children]]
-
-    data = [
-        serialize(outline) if outline else None,
-        [user.id, user.username, user.role] if user else None,
-    ]
-    return hashlib.sha256(json.dumps(data).encode("utf-8")).hexdigest()[:16]

@@ -1,0 +1,34 @@
+{# Rendered once per outline and cached, so the parts that depend on the current page are slots #}
+{% macro sidebar_link(urlpath, title, leaf) %}
+<a
+  href="{{ urlpath }}"
+  class="sidebar-link{% if leaf %} sidebar-link-leaf{% endif %}{{ slot('active', urlpath) }}"
+>
+  <span>{{ title }}</span>
+</a>
+{% endmacro %}
+{% macro outline_node(node) %}
+<li>
+  {% if node.children %}
+  <details class="sidebar-node"{{ slot('open', node.urlpath) }}>
+    <summary class="sidebar-item">
+      <span class="sidebar-toggle" title="Toggle children">{{ icon('chevron-right', 'sidebar-toggle-icon') }}</span>
+      {{ sidebar_link(node.urlpath, node.title, false) }}
+    </summary>
+    <ul class="menu sidebar-children">
+      {% for child in node.children %}
+      {{ outline_node(child) }}
+      {% endfor %}
+    </ul>
+  </details>
+  {% else %}
+  <div class="sidebar-item">{{ sidebar_link(node.urlpath, node.title, true) }}</div>
+  {% endif %}
+</li>
+{% endmacro %}
+<li>
+  <div class="sidebar-item">{{ sidebar_link(outline.urlpath, outline.title, true) }}</div>
+</li>
+{% for node in outline.children %}
+{{ outline_node(node) }}
+{% endfor %}

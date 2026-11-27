@@ -9,6 +9,7 @@ from app.models import User
 from app.models.doc import Doc
 from app.models.setting import Setting
 from app.models.sharelink import ShareableLink
+from app.pages.tree import invalidate_doc_trees
 from app.settings import settings
 
 
@@ -308,6 +309,11 @@ async def test_doc_page_sidebar(api_client: TestClient, docs: dict[str, Doc]):
     assert 'href="/_login"' in html
     response = api_client.get("/")
     assert '<details class="sidebar-node">' in response.text
+    # The outline is cached, so check the previous page's parts don't carry over
+    assert '<details class="sidebar-node" open>' not in response.text
+    assert 'href="/guide/public-child"\n  class="sidebar-link sidebar-link-leaf"\n' in (
+        response.text
+    )
 
 
 async def test_home_page(api_client: TestClient, docs: dict[str, Doc]):
@@ -400,6 +406,8 @@ async def test_sidebar_partial(
         markdown="",
         html="",
     )
+    # Changed outside the API, which would forget the cached tree
+    invalidate_doc_trees()
     html = api_client.get("/_partial/sidebar").text
     assert "New Doc" in html
     new_version = outline_version(html)
@@ -410,6 +418,41 @@ async def test_sidebar_partial(
     html = api_client.get("/_partial/sidebar").text
     assert "Logged in as" in html
     assert outline_version(html) != new_version
+
+
+@pytest.mark.parametrize("change", ["create", "update", "move", "delete"])
+async def test_sidebar_after_api_change(
+    api_client: TestClient, docs: dict[str, Doc], user_admin: User, change: str
+):
+    """
+    Test that the cached outline is updated when documents change through the API.
+    """
+    api_client.set_session_user(user_admin)
+    before = api_client.get("/_partial/sidebar").text
+    child_id = docs["public_child"].id
+    if change == "create":
+        response = api_client.post(
+            "/api/docs",
+            json={
+                "title": "Brand New",
+                "slug": "brand-new",
+                "parent_id": docs["home"].id,
+            },
+        )
+    elif change == "update":
+        response = api_client.put(f"/api/docs/{child_id}", json={"title": "Renamed"})
+    elif change == "move":
+        response = api_client.post(f"/api/docs/{child_id}/move?direction=up")
+    else:
+        response = api_client.delete(f"/api/docs/{child_id}")
+    assert response.is_success, response.text
+    after = api_client.get("/_partial/sidebar").text
+    assert outline_version(after) != outline_version(before)
+    if change == "create":
+        assert "Brand New" in after
+        api_client.set_session_user(None)
+        # Not public, so not shown to anonymous users
+        assert "Brand New" not in api_client.get("/_partial/sidebar").text
 
 
 async def test_shared_doc_page(

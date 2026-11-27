@@ -15,7 +15,8 @@ from ..models.user import User
 from ..schemas.role import Role
 from ..settings import settings
 from .rendering import page_response
-from .tree import DocTree, load_doc_tree, outline_version
+from .outline import outline_html, outline_version
+from .tree import DocTree, load_doc_tree
 
 # CSS custom properties set from the site configuration
 _THEME_PROPERTIES = {
@@ -59,6 +60,7 @@ async def page_context(
         path = request.url.path
     config = await load_site_config()
     outline = tree.home
+    paths = open_paths(path)
     return {
         "config": config,
         "site_name": config["site_name"],
@@ -67,9 +69,9 @@ async def page_context(
         "is_admin": user is not None and user.is_admin,
         "can_edit": user is not None and user.can_edit,
         "outline": outline,
-        "outline_version": outline_version(outline, user),
+        "outline_html": outline_html(tree, path, paths),
+        "outline_version": outline_version(tree, user),
         "current_path": path,
-        "open_paths": open_paths(path),
         "sidebar_open": request.cookies.get("sidebar_open") == "1",
         "base_url": settings.base_url,
     }

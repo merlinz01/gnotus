@@ -10,6 +10,7 @@ from ..auth.dependencies import LoggedInUser, OptionalUser
 from ..models.doc import Doc, render_markdown
 from ..models.revision import Revision
 from ..models.upload import Upload
+from ..pages.tree import invalidate_doc_trees
 from ..schemas.doc import (
     DocCreate,
     DocPreview,
@@ -85,6 +86,7 @@ async def create_doc(
         updated_by_id=current_user.id,
     )
     await doc.save()
+    invalidate_doc_trees()
     if not settings.disable_search:  # pragma: no cover
         await index_document(doc)
     logger.info(f"Document '{doc.title}' created by user {current_user.username}.")
@@ -203,6 +205,7 @@ async def update_doc(
                 html=doc.html,
                 created_by_id=current_user.id,
             )
+    invalidate_doc_trees()
     # Index after transaction commits
     if not settings.disable_search:  # pragma: no cover
         await index_document(doc)
@@ -275,6 +278,7 @@ async def move_doc(
             swap(i, sibling_docs)
             break
     await Doc.bulk_update(sibling_docs, fields=["order"])
+    invalidate_doc_trees()
     logger.info(f"Document '{doc.title}' moved by user {current_user.username}.")
 
 
@@ -352,6 +356,7 @@ async def delete_doc(
         )
 
     await doc.delete()
+    invalidate_doc_trees()
     if not settings.disable_search:  # pragma: no cover
         await delete_document_from_index(doc_id)
     logger.info(f"Document '{doc.title}' deleted by user {current_user.username}.")

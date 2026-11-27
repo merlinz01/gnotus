@@ -1,40 +1,6 @@
-{% macro sidebar_link(urlpath, title, leaf) %}
-<a
-  href="{{ urlpath }}"
-  class="sidebar-link{% if leaf %} sidebar-link-leaf{% endif %}{% if urlpath == current_path %} active{% endif %}"
->
-  <span>{{ title }}</span>
-</a>
-{% endmacro %}
-{% macro outline_node(node) %}
-<li>
-  {% if node.children %}
-  <details class="sidebar-node"{% if node.urlpath in open_paths %} open{% endif %}>
-    <summary class="sidebar-item">
-      <span class="sidebar-toggle" title="Toggle children">{{ icon('chevron-right', 'sidebar-toggle-icon') }}</span>
-      {{ sidebar_link(node.urlpath, node.title, false) }}
-    </summary>
-    <ul class="menu sidebar-children">
-      {% for child in node.children %}
-      {{ outline_node(child) }}
-      {% endfor %}
-    </ul>
-  </details>
-  {% else %}
-  <div class="sidebar-item">{{ sidebar_link(node.urlpath, node.title, true) }}</div>
-  {% endif %}
-</li>
-{% endmacro %}
 <div class="sidebar" data-outline-version="{{ outline_version }}">
   <ul class="menu sidebar-menu">
-    {% if outline %}
-    <li>
-      <div class="sidebar-item">{{ sidebar_link(outline.urlpath, outline.title, true) }}</div>
-    </li>
-    {% for node in outline.children %}
-    {{ outline_node(node) }}
-    {% endfor %}
-    {% endif %}
+    {{ outline_html }}
     {% if can_edit %}
     {% for path, title in [("/_new", "Create new document"), ("/_admin", "Administration")] %}
     <li>
