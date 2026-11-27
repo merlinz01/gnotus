@@ -1,7 +1,7 @@
 /*
  * Script for pages embedded in other sites with ?embed=1.
- * The page only shows its content, so links to other pages open
- * in the embedding page's window instead of the frame.
+ * The page only shows its content, so links to other pages open in a new tab,
+ * leaving the embedding page as it is.
  *
  * The embedding page can change the color mode with
  * frame.contentWindow.postMessage({ gnotusTheme: 'dark' }, '*'),
@@ -21,7 +21,8 @@ document.addEventListener('click', (event) => {
     url.origin === location.origin &&
     url.pathname + url.search === location.pathname + location.search
   if (url.hash && samePage) return
-  link.target = '_top'
+  link.target = '_blank'
+  link.relList.add('noopener')
 })
 
 const COLOR_MODES = ['light', 'dark', 'auto']
