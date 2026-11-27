@@ -4,11 +4,12 @@ set -e
 source /venv/.venv/bin/activate
 # Run the database migrations
 aerich upgrade
-# Run the FastAPI application with Uvicorn
+# Run the FastAPI application with Uvicorn.
+# Use a single worker: the rate limit counts are kept in memory.
 uvicorn \
     --host 0.0.0.0 \
     --port 8080 \
-    --workers 3 \
+    --workers 1 \
     --access-log \
     --proxy-headers \
     --forwarded-allow-ips "172.18.0.0/16" \

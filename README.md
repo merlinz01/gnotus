@@ -112,7 +112,7 @@ The recommended way to install Gnotus is with Docker Compose.
 
    If your server is reachable via IPv6, it is recommended to configure IPv6 in Docker
    so that logging and rate limiting work correctly.
-   (If you don't do this, the Caddy service will see all IPv6 requests as coming
+   (If you don't do this, Gnotus will see all IPv6 requests as coming
    from the internal Docker gateway, which will mean that all IPv6 requests
    will be rate-limited as if they were all from the same IP address.)
 
@@ -151,7 +151,7 @@ The recommended way to install Gnotus is with Docker Compose.
    docker compose up -d
    ```
 
-   Now the Caddy service should be able to correctly log and rate limit IPv6 requests.
+   Now Gnotus should be able to correctly log and rate limit IPv6 requests.
 
 ## Development
 

@@ -4,21 +4,7 @@
 }
 {$CADDY_DOMAIN} {
 	encode gzip zstd
-	rate_limit {
-		zone api {
-			match {
-				not method GET
-				not path /api/auth/logout
-				# Sent while typing in the editor, which only editors can do
-				not path /api/docs/preview
-				path /api/*
-			}
-			key {remote_ip}
-			events 60
-			window 1m
-		}
-	}
 	# The backend serves the pages, their Markdown versions, the API and the static files,
-	# and sets the security headers
+	# and sets the security headers and rate limits
 	reverse_proxy {$API_ADDRESS}
 }

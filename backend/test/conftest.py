@@ -24,6 +24,16 @@ def api_client():
 
 
 @pytest.fixture(scope="function", autouse=True)
+def reset_rate_limit():
+    """
+    Fixture to forget the rate limit counts before each test.
+    """
+    from app.rate_limit import rate_limiter
+
+    rate_limiter.reset()
+
+
+@pytest.fixture(scope="function", autouse=True)
 async def reset_db(api_client):
     """
     Fixture to reset the database before each test.

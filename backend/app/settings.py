@@ -57,6 +57,11 @@ class Settings(BaseSettings):
     csrf_cookie_domain: str | None = None
     csrf_cookie_samesite: Literal["lax", "strict", "none"] = "strict"
 
+    # Rate limiting of API requests that change data, per client IP address.
+    # Set rate_limit_requests to 0 to disable it.
+    rate_limit_requests: int = 60
+    rate_limit_window: int = 60  # seconds
+
     # Indexing
     disable_search: bool = False
     meilisearch_url: str = "http://localhost:7700"
