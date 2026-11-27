@@ -6,20 +6,37 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.responses import Response
+from starlette.types import Message, Scope, Send
 from starlette_csrf.middleware import CSRFMiddleware
 from tortoise.contrib.fastapi import register_tortoise
 
 from .api import router
 from .pages import router as pages_router
+from .pages.rendering import is_embed
 from .rate_limit import RateLimitMiddleware
 from .security_headers import SecurityHeadersMiddleware
 from .settings import TORTOISE_ORM, settings
 
 
+# Requests for these can't use the CSRF token, so they don't get the cookie
+_NO_TOKEN_DESTINATIONS = {"style", "script", "image", "font"}
+
+
 class CustomCSRFMiddleware(CSRFMiddleware):
     """
-    Custom CSRF middleware to return a JSON response on CSRF validation failure.
+    Custom CSRF middleware to return a JSON response on CSRF validation failure,
+    and to only set the token cookie on responses that may need it.
     """
+
+    async def send(self, message: Message, send: Send, scope: Scope) -> None:
+        request = Request(scope)
+        # Embedded pages don't change anything, and browsers reject the cookie
+        # in other sites anyway, logging an error each time
+        destination = request.headers.get("sec-fetch-dest")
+        if destination in _NO_TOKEN_DESTINATIONS or is_embed(request):
+            await send(message)
+            return
+        await super().send(message, send, scope)
 
     def _get_error_response(self, request: Request) -> Response:
         cookie: http.cookies.BaseCookie = http.cookies.SimpleCookie()
