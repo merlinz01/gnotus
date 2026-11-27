@@ -1,0 +1,19 @@
+{#
+  A page with just its content, for embedding in other sites with ?embed=1.
+  Links to other pages open in the embedding page's window.
+#}
+<!doctype html>
+<html lang="en" style="{{ theme_style }}">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="/api/icon">
+    <link rel="stylesheet" href="{{ static_url('gnotus.css') }}">
+    <script src="{{ static_url('theme.js') }}"></script>
+    <script type="module" src="{{ static_url('embed.js') }}"></script>
+    {{ head_meta }}
+  </head>
+  <body class="embed">
+    <main id="main" class="app-main embed-main">{{ main }}</main>
+  </body>
+</html>

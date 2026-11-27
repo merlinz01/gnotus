@@ -1,0 +1,11 @@
+/* A page embedded in another site, without the header and sidebar */
+.embed-main {
+  height: 100vh;
+  background-color: var(--color-base-100);
+}
+
+@media print {
+  .embed-main {
+    height: auto;
+  }
+}

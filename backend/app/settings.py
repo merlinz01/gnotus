@@ -1,12 +1,13 @@
 # Settings for the application
 
 import os
+import re
 import secrets
 from logging import getLogger
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _secrets_dir = os.environ.get("GNOTUS_SECRETS_DIR")
@@ -40,6 +41,19 @@ class Settings(BaseSettings):
 
     # CORS
     cors_origins: list[str] = []
+
+    # Sites allowed to embed the document pages in a frame,
+    # as CSP sources like "https://example.com" or "https://*.example.com"
+    frame_ancestors: list[str] = []
+
+    @field_validator("frame_ancestors")
+    @classmethod
+    def validate_frame_ancestors(cls, value: list[str]) -> list[str]:
+        for source in value:
+            # Keep the sources from breaking out of the CSP directive
+            if not re.fullmatch(r"[^\s;,'\"]+", source):
+                raise ValueError(f"Invalid frame ancestor: {source!r}")
+        return value
 
     # Session
     session_secret_key: SecretStr = Field(

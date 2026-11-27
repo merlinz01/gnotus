@@ -25,7 +25,7 @@
     </ul>
   </div>
   {% endif %}
-  {% if can_edit and home %}
+  {% if can_edit and home and not embed %}
   <a href="/_edit/{{ home.id }}" class="btn btn-ghost home-edit" title="Edit home page">
     {{ icon('pencil') }}
     Edit

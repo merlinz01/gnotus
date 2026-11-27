@@ -7,6 +7,8 @@
  * then revalidated with their ETag in the background.
  */
 
+import { localizeDates } from './dates.js'
+
 const CACHE_MAX_AGE = 24 * 60 * 60 * 1000
 const CACHE_PRUNE_FRACTION = 0.5
 const PROGRESS_DELAY = 150
@@ -90,18 +92,6 @@ async function api(url, { method = 'GET', body } = {}) {
     throw new Error(message)
   }
   return response.status === 204 ? null : response.json()
-}
-
-/** Show dates in the user's locale; data-localize="datetime" includes the time. */
-function localizeDates(root) {
-  for (const time of root.querySelectorAll('time[data-localize]')) {
-    const date = new Date(time.dateTime)
-    if (isNaN(date)) continue
-    time.textContent =
-      time.dataset.localize === 'datetime'
-        ? date.toLocaleString()
-        : date.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' })
-  }
 }
 
 /** Show a button as busy while an operation runs. */

@@ -20,6 +20,7 @@ STATIC_DIR = APP_DIR / "static"
 
 # Query parameter that selects the partial rendering of a page
 PARTIAL_PARAM = "_partial"
+EMBED_PARAM = "embed"
 
 
 class PageRoute(APIRoute):
@@ -72,6 +73,8 @@ _ASSET_SOURCES = {
     "gnotus.css": (_css_mtime, _load_css, "text/css; charset=utf-8"),
     "app.js": _file_source("app.js", "text/javascript; charset=utf-8"),
     "theme.js": _file_source("theme.js", "text/javascript; charset=utf-8"),
+    "embed.js": _file_source("embed.js", "text/javascript; charset=utf-8"),
+    "dates.js": _file_source("dates.js", "text/javascript; charset=utf-8"),
 }
 _assets: dict[str, tuple[float, StaticAsset]] = {}
 # When each asset's source files were last checked for changes
@@ -174,6 +177,13 @@ def is_partial(request: Request) -> bool:
     return request.query_params.get(PARTIAL_PARAM) == "1"
 
 
+def is_embed(request: Request) -> bool:
+    """
+    Whether to show just the page's content, for embedding in other sites.
+    """
+    return request.query_params.get(EMBED_PARAM) == "1"
+
+
 def page_response(
     request: Request,
     template: str,
@@ -184,11 +194,17 @@ def page_response(
     Render a page template's head_meta and main blocks into either the
     full page layout or the partial used for client-side navigation.
     """
+    embed = is_embed(request)
+    context = {**context, "embed": embed}
     context = {
         **context,
         "head_meta": _render_block(template, "head_meta", context),
         "main": _render_block(template, "main", context),
     }
+    if embed:
+        return html_response(
+            request, render_template("embed.html", context), status_code, embed=True
+        )
     partial_html = render_template("partial.html", context)
     if is_partial(request):
         return html_response(request, partial_html, status_code, partial=True)
@@ -225,6 +241,7 @@ def html_response(
     content: str,
     status_code: int = 200,
     partial: bool = False,
+    embed: bool = False,
 ) -> Response:
     """
     Create an HTML response that browsers revalidate on every use.
@@ -233,6 +250,7 @@ def html_response(
     headers = {"ETag": etag, "Cache-Control": "private, no-cache"}
     if partial:
         headers["X-Gnotus-Partial"] = "1"
+    if partial or embed:
         headers["X-Robots-Tag"] = "noindex"
     if status_code == 200 and etag_matches(request, etag):
         return Response(status_code=304, headers=headers)

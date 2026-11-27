@@ -700,3 +700,45 @@ async def test_logout_page(api_client: TestClient, user_admin: User):
     assert 'data-init="logout"' in response.text
     # Visiting the page doesn't log out by itself
     assert api_client.get("/api/auth/user").status_code == status.HTTP_200_OK
+
+
+async def test_embed_doc_page(
+    api_client: TestClient, docs: dict[str, Doc], user_admin: User
+):
+    """
+    Test that ?embed=1 shows just the document's content, for embedding in other sites.
+    """
+    api_client.set_session_user(user_admin)
+    response = api_client.get("/guide?embed=1")
+    assert response.status_code == status.HTTP_200_OK
+    assert response.headers["x-robots-tag"] == "noindex"
+    html = response.text
+    assert "<p>Hello world</p>" in html
+    assert 'href="#section-intro"' in html
+    assert "/_static/embed.js" in html
+    # No app shell, scripts or editing actions
+    assert 'class="sidebar"' not in html
+    assert "doc-search-modal" not in html
+    assert "/_static/app.js" not in html
+    assert 'title="Edit document"' not in html
+    assert 'data-action="share"' not in html
+    # The normal page still has them
+    html = api_client.get("/guide").text
+    assert 'class="sidebar"' in html
+    assert 'title="Edit document"' in html
+
+
+async def test_embed_home_page(
+    api_client: TestClient, docs: dict[str, Doc], user_admin: User
+):
+    api_client.set_session_user(user_admin)
+    html = api_client.get("/?embed=1").text
+    assert "<p>Welcome to the docs</p>" in html
+    assert 'class="sidebar"' not in html
+    assert 'title="Edit home page"' not in html
+
+
+async def test_embed_missing_page(api_client: TestClient, docs: dict[str, Doc]):
+    response = api_client.get("/missing?embed=1")
+    assert response.status_code == status.HTTP_404_NOT_FOUND
+    assert 'class="sidebar"' not in response.text

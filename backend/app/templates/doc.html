@@ -14,6 +14,7 @@
       {% include "doc_breadcrumbs.html" %}
       <h1 class="doc-title">
         <span class="doc-title-text">{{ doc.title }}</span>
+        {% if not embed %}
         {% if user %}
         {% if doc.public %}
         <span class="badge badge-lg badge-primary doc-visibility">Public</span>
@@ -49,6 +50,7 @@
             {{ icon('check', 'doc-share-copied') }}
           </button>
         </span>
+        {% endif %}
       </h1>
       {% include "doc_contents.html" %}
       <div class="gnotus-content">{{ doc.html | safe }}</div>
@@ -67,7 +69,7 @@
   </div>
   {% include "doc_toc.html" %}
 </div>
-{% if can_edit %}
+{% if can_edit and not embed %}
 {% include "share_dialog.html" %}
 {% endif %}
 {% endblock %}

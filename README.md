@@ -154,6 +154,21 @@ The recommended way to install Gnotus is with Docker Compose.
 
    Now Gnotus should be able to correctly log and rate limit IPv6 requests.
 
+1. (Optional) **Allow embedding documents in other sites**
+
+   Add `?embed=1` to a document's URL to show just its content, without the header and sidebar.
+   To let other sites show these pages in an `<iframe>`, list the sites in the
+   `GNOTUS_FRAME_ANCESTORS` environment variable, as a JSON list of CSP sources:
+
+   ```yaml
+   - GNOTUS_FRAME_ANCESTORS=["https://example.com", "https://*.example.com"]
+   ```
+
+   Only the `?embed=1` versions of document pages and the home page can be embedded.
+   Links in an embedded page open in the embedding page's window,
+   so if the `<iframe>` has a `sandbox` attribute, it needs
+   `allow-top-navigation-by-user-activation` for links to work.
+
 ## Upgrading
 
 > [!NOTE]
