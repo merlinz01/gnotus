@@ -1,8 +1,8 @@
 name: gnotus
 
 services:
-  backend:
-    image: docker.io/merlinz01/gnotus-backend:latest
+  gnotus:
+    image: docker.io/merlinz01/gnotus:latest
     restart: unless-stopped
     init: true
     depends_on:
@@ -27,16 +27,32 @@ services:
     volumes:
       - ./data/meilisearch:/data.ms
 
-  frontend:
-    image: docker.io/merlinz01/gnotus-frontend:latest
+  caddy:
+    image: docker.io/library/caddy:2
     restart: unless-stopped
+    depends_on:
+      - gnotus
     ports:
       - "80:80"
       - "443:443"
     volumes:
       - ./data/caddy_data:/data
       - ./data/caddy_config:/config
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
     environment:
-      - API_ADDRESS=http://backend:8080
       - CADDY_EMAIL=${CADDY_EMAIL}
       - CADDY_DOMAIN=${CADDY_DOMAIN:-"http://localhost"}
+
+configs:
+  caddyfile:
+    content: |
+      {
+      	email {$$CADDY_EMAIL}
+      	admin off
+      }
+      {$$CADDY_DOMAIN} {
+      	encode gzip zstd
+      	reverse_proxy gnotus:8080
+      }

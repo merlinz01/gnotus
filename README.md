@@ -15,7 +15,7 @@ for both public and internal documentation.
 ![GitHub Closed Pull Requests](https://img.shields.io/github/issues-pr-closed/merlinz01/gnotus)
 ![Last Commit](https://img.shields.io/github/last-commit/merlinz01/gnotus)
 
-![Docker Pulls](https://img.shields.io/docker/pulls/merlinz01/gnotus-frontend)
+![Docker Pulls](https://img.shields.io/docker/pulls/merlinz01/gnotus)
 ![GitHub Stars](https://img.shields.io/github/stars/merlinz01/gnotus?style=flat)
 ![GitHub Forks](https://img.shields.io/github/forks/merlinz01/gnotus?style=flat)
 
@@ -54,7 +54,8 @@ The recommended way to install Gnotus is with Docker Compose.
    curl -L https://raw.githubusercontent.com/merlinz01/gnotus/main/compose.yml -o compose.yml
    ```
 
-   The frontend service publishes ports 80 and 443.
+   This will download the `compose.yml` file to your current directory.
+   It includes the Caddy configuration, which needs Docker Compose 2.23 or later.
 
 1. **Configure the environment variables**
 
@@ -80,7 +81,7 @@ The recommended way to install Gnotus is with Docker Compose.
 
    The backend accepts other settings as environment variables prefixed with `GNOTUS_`
    (see `backend/app/settings.py` for the available options).
-   Add them to the `environment` section of the backend service in `compose.yml`.
+   Add them to the `environment` section of the `gnotus` service in `compose.yml`.
 
 1. **Start the services**
 
@@ -95,7 +96,7 @@ The recommended way to install Gnotus is with Docker Compose.
    After the services are up and running, you can create the initial admin user by running the following command:
 
    ```bash
-   docker compose exec backend ./manage.sh create-user
+   docker compose exec gnotus ./manage.sh create-user
    ```
 
    Follow the prompts to set up your admin user.
@@ -152,6 +153,29 @@ The recommended way to install Gnotus is with Docker Compose.
    ```
 
    Now Gnotus should be able to correctly log and rate limit IPv6 requests.
+
+## Upgrading
+
+> [!NOTE]
+> The published compose.yml now uses the official Caddy container image,
+> a new Gnotus container name, and different service names.
+> Previous deployments must be updated to continue receiving security updates and bug fixes.
+> To upgrade, run the following commands in the root directory of your Gnotus deployment:
+>
+> ```bash
+> docker compose down
+> curl -L https://raw.githubusercontent.com/merlinz01/gnotus/main/compose.yml -o compose.yml
+> docker compose up -d
+> ```
+
+To upgrade your Gnotus instance, simply run the following commands in the root directory of your Gnotus deployment:
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+This will pull the latest images and restart the services with the new versions.
 
 ## Development
 
@@ -247,7 +271,7 @@ The backend serves both the API (under `/api`) and the pages:
   caches them for instant repeat visits, and implements the interactive parts of the pages.
   It is served as-is, without a build step.
 - `backend/app/static/css/` contains the styles, which the backend bundles into one stylesheet.
-- `frontend/` contains the Caddy configuration for the reverse proxy used in production.
+- `compose.yml` defines the services for deployment with Docker Compose.
 
 The JavaScript and CSS are formatted with [Prettier](https://prettier.io) using the configuration in `.prettierrc.json`.
 
