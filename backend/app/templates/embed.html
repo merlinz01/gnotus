@@ -1,9 +1,15 @@
 {#
   A page with just its content, for embedding in other sites with ?embed=1.
   Links to other pages open in the embedding page's window.
+  The color mode follows the system setting unless set with ?theme=light or ?theme=dark.
 #}
 <!doctype html>
-<html lang="en" style="{{ theme_style }}">
+<html
+  lang="en"
+  style="{{ theme_style }}"
+  data-color-mode="{{ color_mode }}"
+  {% if color_mode != 'auto' %}data-theme="{{ color_mode }}"{% endif %}
+>
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">

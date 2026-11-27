@@ -21,6 +21,7 @@ STATIC_DIR = APP_DIR / "static"
 # Query parameter that selects the partial rendering of a page
 PARTIAL_PARAM = "_partial"
 EMBED_PARAM = "embed"
+THEME_PARAM = "theme"
 
 
 class PageRoute(APIRoute):
@@ -184,6 +185,15 @@ def is_embed(request: Request) -> bool:
     return request.query_params.get(EMBED_PARAM) == "1"
 
 
+def embed_color_mode(request: Request) -> str:
+    """
+    Get the color mode of an embedded page: "light", "dark",
+    or "auto" to follow the system setting, which is the default.
+    """
+    mode = request.query_params.get(THEME_PARAM)
+    return mode if mode in ("light", "dark") else "auto"
+
+
 def page_response(
     request: Request,
     template: str,
@@ -202,6 +212,7 @@ def page_response(
         "main": _render_block(template, "main", context),
     }
     if embed:
+        context["color_mode"] = embed_color_mode(request)
         return html_response(
             request, render_template("embed.html", context), status_code, embed=True
         )

@@ -742,3 +742,26 @@ async def test_embed_missing_page(api_client: TestClient, docs: dict[str, Doc]):
     response = api_client.get("/missing?embed=1")
     assert response.status_code == status.HTTP_404_NOT_FOUND
     assert 'class="sidebar"' not in response.text
+
+
+@pytest.mark.parametrize(
+    "query, mode",
+    [
+        ("", "auto"),
+        ("&theme=dark", "dark"),
+        ("&theme=light", "light"),
+        ("&theme=x", "auto"),
+    ],
+)
+async def test_embed_color_mode(
+    api_client: TestClient, docs: dict[str, Doc], query: str, mode: str
+):
+    """
+    Test that embedded pages follow the system color mode unless one is given.
+    """
+    html = api_client.get(f"/guide?embed=1{query}").text
+    assert f'data-color-mode="{mode}"' in html
+    if mode == "auto":
+        assert "data-theme=" not in html
+    else:
+        assert f'data-theme="{mode}"' in html
