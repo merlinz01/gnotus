@@ -1,6 +1,6 @@
 # Gnotus
 
-![logo](/backend/icon.svg)
+![logo](/icon.svg)
 
 Gnotus is an open-source, permissively licensed, and self-hosted knowledge-base software
 for both public and internal documentation.
@@ -80,7 +80,7 @@ The recommended way to install Gnotus is with Docker Compose.
    ```
 
    The backend accepts other settings as environment variables prefixed with `GNOTUS_`
-   (see `backend/app/settings.py` for the available options).
+   (see `app/settings.py` for the available options).
    Add them to the `environment` section of the `gnotus` service in `compose.yml`.
 
 1. **Start the services**
@@ -208,7 +208,7 @@ This will start the backend and the search service in development mode.
 On startup, the backend applies any pending database migrations.
 To index the documents for search, go to **Administration > Search Index** and click **Rebuild Index**.
 The app will be available at `http://localhost:5173`, and will reload when you modify the backend code, templates, styles or scripts.
-If you want to override settings, you can set them as environment variables in a `.env` file in the `backend` directory.
+If you want to override settings, you can set them as environment variables in a `.env` file in the project root.
 
 If you need to run commands in the backend service, you can use the following command:
 
@@ -227,14 +227,13 @@ You can also set up the development environment without Docker Compose, but this
    This project uses the [`uv`](https://docs.astral.sh/uv) package manager.
 
    ```bash
-   cd backend
    uv sync
    ```
 
 1. **Configure environment**
 
    Settings are read from environment variables prefixed with `GNOTUS_`,
-   which you can put in a `.env` file in the `backend` directory.
+   which you can put in a `.env` file in the project root.
    See `app/settings.py` for the available options.
 
 1. **Activate the virtual environment**
@@ -280,12 +279,12 @@ You can also set up the development environment without Docker Compose, but this
 
 The backend serves both the API (under `/api`) and the pages:
 
-- `backend/app/pages/` renders the pages with the Jinja templates in `backend/app/templates/`.
+- `app/pages/` renders the pages with the Jinja templates in `app/templates/`.
   Each page is also available as a partial (with `?_partial=1`) containing just its content.
-- `backend/app/static/app.js` swaps those partials into the page when navigating,
+- `app/static/app.js` swaps those partials into the page when navigating,
   caches them for instant repeat visits, and implements the interactive parts of the pages.
   It is served as-is, without a build step.
-- `backend/app/static/css/` contains the styles, which the backend bundles into one stylesheet.
+- `app/static/css/` contains the styles, which the backend bundles into one stylesheet.
 - `compose.yml` defines the services for deployment with Docker Compose.
 
 The JavaScript and CSS are formatted with [Prettier](https://prettier.io) using the configuration in `.prettierrc.json`.

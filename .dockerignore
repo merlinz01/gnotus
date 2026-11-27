@@ -1,0 +1,10 @@
+*
+!/app
+!/migrations
+!/pyproject.toml
+!/uv.lock
+!/entrypoint.sh
+!/entrypoint-dev.sh
+!/manage.sh
+!/icon.svg
+**/__pycache__

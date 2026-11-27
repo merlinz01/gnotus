@@ -3,7 +3,7 @@ name: gnotus-dev
 services:
   backend:
     build:
-      context: ./backend
+      context: .
       dockerfile: Dockerfile.dev
     init: true
     depends_on:
@@ -23,7 +23,7 @@ services:
       - "127.0.0.1:5173:8000"
     volumes:
       - ./data:/data
-      - ./backend:/app
+      - .:/app
 
   search:
     image: getmeili/meilisearch:v1.15

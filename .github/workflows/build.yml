@@ -43,7 +43,7 @@ jobs:
       - name: Build and push backend image
         uses: docker/build-push-action@f9f3042f7e2789586610d6e8b85c8f03e5195baf # v7.2.0
         with:
-          context: backend
+          context: .
           push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
           tags: merlinz01/gnotus:latest,merlinz01/gnotus-backend:latest
           cache-from: type=registry,ref=merlinz01/gnotus:latest

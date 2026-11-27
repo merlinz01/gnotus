@@ -8,6 +8,6 @@
       "source.fixAll.ruff": "never"
     }
   },
-  "python.testing.cwd": "${workspaceFolder}/backend",
+  "python.testing.cwd": "${workspaceFolder}",
   "python.testing.pytestEnabled": true
 }
