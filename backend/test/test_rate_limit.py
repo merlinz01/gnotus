@@ -1,3 +1,4 @@
+import time
 from collections import deque
 
 import pytest
@@ -46,8 +47,10 @@ def test_rate_limit_window_expires(api_client: TestClient):
 
 
 def test_rate_limit_forgets_idle_clients():
-    rate_limiter.hits["192.0.2.1"] = deque([0.0])
-    rate_limiter.last_prune = 0
+    # Relative to now, since the monotonic clock may start near zero
+    long_ago = time.monotonic() - 120
+    rate_limiter.hits["192.0.2.1"] = deque([long_ago])
+    rate_limiter.last_prune = long_ago
     assert rate_limiter.hit("192.0.2.2") is None
     assert list(rate_limiter.hits) == ["192.0.2.2"]
 
