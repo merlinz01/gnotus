@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/merlinz01/gnotus/internal/store/migrations"
 	_ "modernc.org/sqlite"
 )
 
@@ -53,7 +54,7 @@ func pythonDatabase(t *testing.T, path, version string) {
 	}
 	defer raw.Close()
 	stmts := []string{
-		baselineSchema,
+		migrations.BaselineSchema,
 		`CREATE TABLE "aerich" ("id" INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
 			"version" VARCHAR(255) NOT NULL, "app" VARCHAR(100) NOT NULL, "content" JSON NOT NULL)`,
 		`INSERT INTO "aerich" ("version", "app", "content") VALUES ('6_20250612183301_None.py', 'gnotus', '{}')`,

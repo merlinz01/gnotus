@@ -7,7 +7,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"strconv"
 	"strings"
 	"time"
 
@@ -175,36 +174,4 @@ func int64Ptr(v sql.NullInt64) *int64 {
 // placeholders gets "?, ?, ?" for n values.
 func placeholders(n int) string {
 	return strings.TrimSuffix(strings.Repeat("?, ", n), ", ")
-}
-
-// lastAerichVersion is the number of the last migration of the Python
-// version of Gnotus, whose schema the Go version starts from.
-const lastAerichVersion = 18
-
-// aerichVersion gets the number of the last migration applied by the
-// Python version's migration tool, or 0 if it wasn't used.
-func aerichVersion(ctx context.Context, q querier) (int, error) {
-	var exists int
-	if err := q.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'aerich'`,
-	).Scan(&exists); err != nil || exists == 0 {
-		return 0, err
-	}
-	rows, err := q.QueryContext(ctx, `SELECT version FROM aerich`)
-	if err != nil {
-		return 0, err
-	}
-	defer rows.Close()
-	latest := 0
-	for rows.Next() {
-		var version string
-		if err := rows.Scan(&version); err != nil {
-			return 0, err
-		}
-		number, _, _ := strings.Cut(version, "_")
-		if n, err := strconv.Atoi(number); err == nil && n > latest {
-			latest = n
-		}
-	}
-	return latest, rows.Err()
 }

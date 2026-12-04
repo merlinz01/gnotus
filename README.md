@@ -292,7 +292,7 @@ The server serves both the API (under `/api`) and the pages:
 - `cmd/gnotus/` is the command-line entry point.
 - `internal/server/` has the API and page handlers, and renders the pages with the templates in `internal/server/templates/`.
   Each page is also available as a partial (with `?_partial=1`) containing just its content.
-- `internal/store/` keeps the data in SQLite, and has the database migrations.
+- `internal/store/` keeps the data in SQLite; its `migrations/` subfolder has the schema migrations.
 - `internal/markdown/` renders the documents' Markdown to sanitized HTML.
 - `internal/search/` indexes and searches the documents with Meilisearch.
 - `app/static/app.js` swaps the page partials into the page when navigating,
