@@ -1,0 +1,138 @@
+[
+ {
+  "markdown": "# Hello *World*\n\nSome text with a link https://example.com and www.foo.com and <b onclick=\"x\">bold</b>.\n\n    indented not code\n\n| a | b |\n|--:|---|\n| 1 | 2 |\n\n~~strike~~ \"quotes\" -- dash\n\n```python\nprint(\"hi\")\n```\n\n<script>alert(1)</script>\n\n## Hello World\n## Hello World\n\n- [ ] task\n- item <!-- comment -->\n\n![img](/api/uploads/1/download/x.png \"title\")\n<a href=\"foo\" id=\"x\" class=\"c\" target=\"_blank\">a</a>\n<details><summary>S</summary>D</details>\nLine&nbsp;with &amp; and < >\n",
+  "html": "<h1 id=\"section-hello-world\">Hello <em>World</em><a class=\"heading-anchor\" href=\"#section-hello-world\">#</a></h1>\n<p>Some text with a link <a href=\"https://example.com\" rel=\"noopener noreferrer\">https://example.com</a> and <a href=\"http://www.foo.com\" rel=\"noopener noreferrer\">www.foo.com</a> and <b>bold</b>.</p>\n<p>indented not code</p>\n<table>\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>1</td>\n<td>2</td>\n</tr>\n</tbody>\n</table>\n<p><s>strike</s> \"quotes\" -- dash</p>\n<pre><code>print(\"hi\")\n</code></pre>\n<h2 id=\"section-hello-world-1\">Hello World<a class=\"heading-anchor\" href=\"#section-hello-world-1\">#</a></h2>\n<h2 id=\"section-hello-world-2\">Hello World<a class=\"heading-anchor\" href=\"#section-hello-world-2\">#</a></h2>\n<ul>\n<li>[ ] task</li>\n<li>item </li>\n</ul>\n<p><img alt=\"img\" src=\"/api/uploads/1/download/x.png\" title=\"title\"/>\n<a href=\"foo\" rel=\"noopener noreferrer\">a</a></p>\n<details><summary>S</summary>D</details>\nLine with &amp; and &lt; &gt;\n",
+  "subtitles": [
+   {
+    "title": "Hello World",
+    "hash": "section-hello-world"
+   },
+   {
+    "title": "Hello World",
+    "hash": "section-hello-world-1"
+   },
+   {
+    "title": "Hello World",
+    "hash": "section-hello-world-2"
+   }
+  ],
+  "summary": "Hello World Some text with a link https://example.com and www.foo.com and bold . indented not code a b 1 2 strike \"quotes\" -- dash print(\"hi\") Hello World…"
+ },
+ {
+  "markdown": "# A ! b\n## ! lead\n### trail !\n#### Ünïcödé Tïtle_x 123\n##### \n###### #",
+  "html": "<h1 id=\"section-a-b\">A ! b<a class=\"heading-anchor\" href=\"#section-a-b\">#</a></h1>\n<h2 id=\"section--lead\">! lead<a class=\"heading-anchor\" href=\"#section--lead\">#</a></h2>\n<h3 id=\"section-trail-\">trail !<a class=\"heading-anchor\" href=\"#section-trail-\">#</a></h3>\n<h4 id=\"section-ünïcödé-tïtle_x-123\">Ünïcödé Tïtle_x 123<a class=\"heading-anchor\" href=\"#section-ünïcödé-tïtle_x-123\">#</a></h4>\n<h5></h5>\n<h6></h6>\n",
+  "subtitles": [
+   {
+    "title": "A ! b",
+    "hash": "section-a-b"
+   },
+   {
+    "title": "! lead",
+    "hash": "section--lead"
+   },
+   {
+    "title": "trail !",
+    "hash": "section-trail-"
+   },
+   {
+    "title": "Ünïcödé Tïtle_x 123",
+    "hash": "section-ünïcödé-tïtle_x-123"
+   }
+  ],
+  "summary": "A ! b ! lead trail ! Ünïcödé Tïtle_x 123"
+ },
+ {
+  "markdown": "Text\n\n    code?\n    more\n\n1. a\n\n        nested\n",
+  "html": "<p>Text</p>\n<p>code?\nmore</p>\n<ol>\n<li>\n<p>a</p>\n<p>nested</p>\n</li>\n</ol>\n",
+  "subtitles": [],
+  "summary": "Text code? more a nested"
+ },
+ {
+  "markdown": "a **b** _c_ `code <x>` & < > \"q\" 'a'",
+  "html": "<p>a <strong>b</strong> <em>c</em> <code>code &lt;x&gt;</code> &amp; &lt; &gt; \"q\" 'a'</p>\n",
+  "subtitles": [],
+  "summary": "a b c code <x> & < > \"q\" 'a'"
+ },
+ {
+  "markdown": "<pre>x\ny</pre>\n\n<div title=\"a&b\" style=\"color:red\">x</div>",
+  "html": "<pre>x\ny</pre>\n<div title=\"a&amp;b\">x</div>",
+  "subtitles": [],
+  "summary": "x y x"
+ },
+ {
+  "markdown": "* a\n* b\n\n> quote\n> more\n\n---\n\nfoo@bar.com http://x.y/a_b(c) <https://auto.link>",
+  "html": "<ul>\n<li>a</li>\n<li>b</li>\n</ul>\n<blockquote>\n<p>quote\nmore</p>\n</blockquote>\n<hr/>\n<p><a href=\"mailto:foo@bar.com\" rel=\"noopener noreferrer\">foo@bar.com</a> <a href=\"http://x.y/a_b(c)\" rel=\"noopener noreferrer\">http://x.y/a_b(c)</a> <a href=\"https://auto.link\" rel=\"noopener noreferrer\">https://auto.link</a></p>\n",
+  "subtitles": [],
+  "summary": "a b quote more foo@bar.com http://x.y/a_b(c) https://auto.link"
+ },
+ {
+  "markdown": "| a | b |\n|:-|:-:|\n| `x|y` | **z** |\n",
+  "html": "<table>\n<thead>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>`x</td>\n<td>y`</td>\n</tr>\n</tbody>\n</table>\n",
+  "subtitles": [],
+  "summary": "a b `x y`"
+ },
+ {
+  "markdown": "line one  \nline two\\\nthree",
+  "html": "<p>line one<br/>\nline two<br/>\nthree</p>\n",
+  "subtitles": [],
+  "summary": "line one line two three"
+ },
+ {
+  "markdown": "[ref]\n\n[ref]: http://example.com \"T\"\n\n![alt *x*](a.png)",
+  "html": "<p><a href=\"http://example.com\" rel=\"noopener noreferrer\" title=\"T\">ref</a></p>\n<p><img alt=\"alt x\" src=\"a.png\"/></p>\n",
+  "subtitles": [],
+  "summary": "ref"
+ },
+ {
+  "markdown": "<img src=\"javascript:alert(1)\"> <a href=\"data:text/html,x\">d</a> <iframe src=x></iframe><style>p{}</style>",
+  "html": "<p><img/> <a rel=\"noopener noreferrer\">d</a> </p>\n",
+  "subtitles": [],
+  "summary": "d"
+ },
+ {
+  "markdown": "~one~ ~~two~~",
+  "html": "<p>~one~ <s>two</s></p>\n",
+  "subtitles": [],
+  "summary": "~one~ two"
+ },
+ {
+  "markdown": "# Setup\n\nInstall the *thing*:\n\n```sh\nmake install\n```\n\n## Usage\n\n1. First\n2. Second\n   - nested\n\n### Notes & caveats\n\n> **Note**: be careful.\n\nLorem ipsum dolor sit amet, consectetur adipiscing elit. Lorem ipsum dolor sit amet, consectetur adipiscing elit. Lorem ipsum dolor sit amet, consectetur adipiscing elit. Lorem ipsum dolor sit amet, consectetur adipiscing elit. Lorem ipsum dolor sit amet, consectetur adipiscing elit. Lorem ipsum dolor sit amet, consectetur adipiscing elit. ",
+  "html": "<h1 id=\"section-setup\">Setup<a class=\"heading-anchor\" href=\"#section-setup\">#</a></h1>\n<p>Install the <em>thing</em>:</p>\n<pre><code>make install\n</code></pre>\n<h2 id=\"section-usage\">Usage<a class=\"heading-anchor\" href=\"#section-usage\">#</a></h2>\n<ol>\n<li>First</li>\n<li>Second\n<ul>\n<li>nested</li>\n</ul>\n</li>\n</ol>\n<h3 id=\"section-notes-caveats\">Notes &amp; caveats<a class=\"heading-anchor\" href=\"#section-notes-caveats\">#</a></h3>\n<blockquote>\n<p><strong>Note</strong>: be careful.</p>\n</blockquote>\n<p>Lorem ipsum dolor sit amet, consectetur adipiscing elit. Lorem ipsum dolor sit amet, consectetur adipiscing elit. Lorem ipsum dolor sit amet, consectetur adipiscing elit. Lorem ipsum dolor sit amet, consectetur adipiscing elit. Lorem ipsum dolor sit amet, consectetur adipiscing elit. Lorem ipsum dolor sit amet, consectetur adipiscing elit.</p>\n",
+  "subtitles": [
+   {
+    "title": "Setup",
+    "hash": "section-setup"
+   },
+   {
+    "title": "Usage",
+    "hash": "section-usage"
+   },
+   {
+    "title": "Notes & caveats",
+    "hash": "section-notes-caveats"
+   }
+  ],
+  "summary": "Setup Install the thing : make install Usage First Second nested Notes & caveats Note : be careful. Lorem ipsum dolor sit amet, consectetur adipiscing elit.…"
+ },
+ {
+  "markdown": "",
+  "html": "",
+  "subtitles": [],
+  "summary": ""
+ },
+ {
+  "markdown": "<h3>Raw heading</h3>\n\n<h2 title=\"t\">With title</h2>",
+  "html": "<h3 id=\"section-raw-heading\">Raw heading<a class=\"heading-anchor\" href=\"#section-raw-heading\">#</a></h3>\n<h2 id=\"section-with-title\" title=\"t\">With title<a class=\"heading-anchor\" href=\"#section-with-title\">#</a></h2>",
+  "subtitles": [
+   {
+    "title": "Raw heading",
+    "hash": "section-raw-heading"
+   },
+   {
+    "title": "With title",
+    "hash": "section-with-title"
+   }
+  ],
+  "summary": "Raw heading With title"
+ }
+]

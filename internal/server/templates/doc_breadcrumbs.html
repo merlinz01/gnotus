@@ -1,0 +1,8 @@
+<nav class="breadcrumbs doc-breadcrumbs" aria-label="Breadcrumbs">
+  <ul>
+    {{- range .parents }}
+    <li><a href="{{ .URLPath }}">{{ .Title }}</a></li>
+    {{- end }}
+    <li>{{ .doc.Title }}</li>
+  </ul>
+</nav>

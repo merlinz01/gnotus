@@ -1,0 +1,7 @@
+{{- /* Options for choosing a parent document, indented by depth; .selected is preselected */ -}}
+<option value="" disabled{{ if not .selected }} selected{{ end }}>Select a parent document</option>
+{{- range .options }}
+<option value="{{ .Node.ID }}" data-public="{{ if .Node.Public }}true{{ else }}false{{ end }}"{{ if eq_id .Node.ID $.selected }} selected{{ end }}>
+  {{- indent .Depth }}{{ .Node.Title -}}
+</option>
+{{- end }}

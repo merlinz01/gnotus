@@ -29,7 +29,8 @@ for both public and internal documentation.
 ## Features
 
 - Light-weight server-rendered pages with fast in-page navigation,
-  built with FastAPI and plain JavaScript (no frontend build step).
+  built with Go and plain JavaScript (no frontend build step).
+- A single self-contained server binary, with SQLite for storage
 - Browser caching for fast page loads
 - In-app document creation and editing
 - Markdown document format
@@ -80,7 +81,7 @@ The recommended way to install Gnotus is with Docker Compose.
    ```
 
    The backend accepts other settings as environment variables prefixed with `GNOTUS_`
-   (see `app/settings.py` for the available options).
+   (see `internal/config/config.go` for the available options).
    Add them to the `environment` section of the `gnotus` service in `compose.yml`.
 
 1. **Start the services**
@@ -96,7 +97,7 @@ The recommended way to install Gnotus is with Docker Compose.
    After the services are up and running, you can create the initial admin user by running the following command:
 
    ```bash
-   docker compose exec gnotus ./manage.sh create-user
+   docker compose exec gnotus gnotus create-user
    ```
 
    Follow the prompts to set up your admin user.
@@ -191,6 +192,13 @@ docker compose up -d
 ```
 
 This will pull the latest images and restart the services with the new versions.
+The server applies any pending database migrations when it starts.
+
+> [!NOTE]
+> Gnotus was rewritten in Go. The Go version takes over the database of the Python version,
+> and logged-in users stay logged in. The database must have all the migrations of the
+> last Python release applied, which happens when that release starts; the Go version
+> refuses to start otherwise, and asks you to run the last Python release once first.
 
 ## Development
 
@@ -207,44 +215,36 @@ docker compose -f compose.dev.yml up --build
 This will start the backend and the search service in development mode.
 On startup, the backend applies any pending database migrations.
 To index the documents for search, go to **Administration > Search Index** and click **Rebuild Index**.
-The app will be available at `http://localhost:5173`, and will reload when you modify the backend code, templates, styles or scripts.
+The app will be available at `http://localhost:5173`.
+Changes to the templates, styles and scripts are picked up on the next page load;
+after changing Go code, restart the backend with `docker compose -f compose.dev.yml restart backend`.
 If you want to override settings, you can set them as environment variables in a `.env` file in the project root.
 
-If you need to run commands in the backend service, you can use the following command:
+To run management commands in the backend service, use:
 
 ```bash
-docker compose -f compose.dev.yml exec backend <command>
+docker compose -f compose.dev.yml exec backend go run ./cmd/gnotus <command>
 ```
 
 ### Without Docker Compose
 
-You can also set up the development environment without Docker Compose, but this requires more manual setup.
+1. **Install Go**
 
-#### Backend Setup
-
-1. **Install Python dependencies**
-
-   This project uses the [`uv`](https://docs.astral.sh/uv) package manager.
-
-   ```bash
-   uv sync
-   ```
+   Gnotus needs [Go](https://go.dev/dl/) 1.26 or later.
 
 1. **Configure environment**
 
    Settings are read from environment variables prefixed with `GNOTUS_`,
    which you can put in a `.env` file in the project root.
-   See `app/settings.py` for the available options.
-
-1. **Activate the virtual environment**
-
-   ```bash
-   source .venv/bin/activate
-   ```
+   See `internal/config/config.go` for the available options.
+   For local development over HTTP, set `GNOTUS_SESSION_HTTPS_ONLY=false` and `GNOTUS_SESSION_COOKIE=session`,
+   and set `GNOTUS_DEV_DIR=.` to serve the templates, styles and scripts from the project directory,
+   picking up changes without rebuilding.
 
 1. **(Optional) Start Meilisearch**
 
-   If you want to test the full-text search functionality, you can run Meilisearch in a Docker container. This is optional, as Gnotus can run without it with the `disable_search` option set to `true` in the configuration file or the `GNOTUS_DISABLE_SEARCH` environment variable set to `true`.
+   If you want to test the full-text search functionality, you can run Meilisearch in a Docker container.
+   This is optional, as Gnotus can run without it with the `GNOTUS_DISABLE_SEARCH` environment variable set to `true`.
    Note that disabling search will prevent you from using the search functionality in the app
    and will cause the search index to become out of sync with the documents if previously indexed.
 
@@ -252,40 +252,59 @@ You can also set up the development environment without Docker Compose, but this
    docker run -d --name meilisearch -p 7700:7700 getmeili/meilisearch:v1.15
    ```
 
-   Make sure to set the `GNOTUS_MEILISEARCH_URL` and `GNOTUS_MEILISEARCH_API_KEY` environment variables (or the corresponding options in your configuration file) to connect to Meilisearch.
+   Make sure to set the `GNOTUS_MEILISEARCH_URL` and `GNOTUS_MEILISEARCH_API_KEY` environment variables to connect to Meilisearch.
 
    To index all documents in Meilisearch, go to **Administration > Search Index** in the app, or use the following command:
 
    ```bash
-   python -m app.manage index
+   go run ./cmd/gnotus index
    ```
 
-   To stop and remove the Meilisearch container, you can run:
+1. **Run the server**
 
    ```bash
-   docker stop meilisearch
-   docker rm meilisearch
+   go run ./cmd/gnotus serve -addr :8000
    ```
 
-1. **Run the backend server**
+   The app will be available at `http://localhost:8000`.
+   Create a user with `go run ./cmd/gnotus create-user`.
+
+1. **Run the tests**
 
    ```bash
-   fastapi dev
+   go test ./...
    ```
 
-   The app will be available at `http://localhost:8000` and will auto-reload when you modify backend code.
+### Management commands
+
+The `gnotus` binary runs the server by default, and has these other commands:
+
+- `gnotus migrate` brings the database schema up to date (the server also does this when it starts).
+- `gnotus create-user` creates a user, prompting for the details not given as options.
+- `gnotus dump -dir <dir>` (or `-zip <file>`, or `-single-file <file>`) exports the documents as Markdown files,
+  optionally with `-revisions`, `-attachments`, or only the `-public` documents.
+- `gnotus index` rebuilds the search index.
 
 ### Project layout
 
-The backend serves both the API (under `/api`) and the pages:
+The server serves both the API (under `/api`) and the pages:
 
-- `app/pages/` renders the pages with the Jinja templates in `app/templates/`.
+- `cmd/gnotus/` is the command-line entry point.
+- `internal/server/` has the API and page handlers, and renders the pages with the templates in `internal/server/templates/`.
   Each page is also available as a partial (with `?_partial=1`) containing just its content.
-- `app/static/app.js` swaps those partials into the page when navigating,
+- `internal/store/` keeps the data in SQLite, and has the database migrations.
+- `internal/markdown/` renders the documents' Markdown to sanitized HTML.
+- `internal/search/` indexes and searches the documents with Meilisearch.
+- `app/static/app.js` swaps the page partials into the page when navigating,
   caches them for instant repeat visits, and implements the interactive parts of the pages.
   It is served as-is, without a build step.
-- `app/static/css/` contains the styles, which the backend bundles into one stylesheet.
+- `app/static/css/` contains the styles, which the server bundles into one stylesheet.
 - `compose.yml` defines the services for deployment with Docker Compose.
+
+The static files are built into the binary, along with the templates.
+
+The rest of `app/` and `test/` are the earlier Python version and its tests,
+which are kept until the Go rewrite replaces it.
 
 The JavaScript and CSS are formatted with [Prettier](https://prettier.io) using the configuration in `.prettierrc.json`.
 

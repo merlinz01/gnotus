@@ -1,0 +1,35 @@
+{{ define "head_meta" -}}
+<title>{{ with .home }}{{ if .Title }}{{ .Title }} - {{ end }}{{ end }}{{ .site_name }}</title>
+<meta name="description" content="{{ .description }}" data-page-meta>
+<link rel="canonical" href="{{ .base_url }}/" data-page-meta>
+{{ end }}
+
+{{ define "main" -}}
+<div class="home-page" data-scroll>
+  {{- if and .home .home.HTML }}
+  <div class="gnotus-content gnotus-home-content home-intro">{{ safe .home.HTML }}</div>
+  {{- else }}
+  <h1 class="home-title">{{ .site_name }}</h1>
+  {{- end }}
+  {{- if .sections }}
+  <div class="home-sections">
+    <ul class="home-section-list">
+      {{- range .sections }}
+      <li class="home-section">
+        <a href="{{ .URLPath }}" class="home-section-link">
+          {{ .Title }}
+          {{ icon "chevron-right" "home-section-chevron" }}
+        </a>
+      </li>
+      {{- end }}
+    </ul>
+  </div>
+  {{- end }}
+  {{- if and .can_edit .home (not .embed) }}
+  <a href="/_edit/{{ .home.ID }}" class="btn btn-ghost home-edit" title="Edit home page">
+    {{ icon "pencil" }}
+    Edit
+  </a>
+  {{- end }}
+</div>
+{{ end }}

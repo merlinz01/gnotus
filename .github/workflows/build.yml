@@ -28,11 +28,15 @@ jobs:
       - name: Set up Docker Compose
         uses: docker/setup-compose-action@16feee727cbdc83b6a014e6cc26fec4a79bcf30c # v2.2.0
 
-      - name: Build dev image
-        run: docker compose -f compose.dev.yml build backend
+      - name: Run Go tests
+        run: docker run --rm -v "$PWD":/src -w /src golang:1.26 sh -c 'go vet ./... && go test ./...'
 
-      - name: Run tests
-        run: docker compose -f compose.dev.yml run --rm backend /venv/.venv/bin/pytest
+      # The tests of the Python version are kept until the Go rewrite replaces it
+      - name: Build Python test image
+        run: docker build -f python.Dockerfile -t gnotus-python-tests .
+
+      - name: Run Python tests
+        run: docker run --rm -v "$PWD":/app -w /app gnotus-python-tests /venv/.venv/bin/pytest
 
       - name: Log in to Docker Hub
         uses: docker/login-action@650006c6eb7dba73a995cc03b0b2d7f5ca915bee # v4.2.0

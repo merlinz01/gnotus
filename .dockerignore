@@ -1,10 +1,13 @@
 *
+!/go.mod
+!/go.sum
+!/embed.go
+!/icon.svg
+!/cmd
+!/internal
 !/app
 !/migrations
 !/pyproject.toml
 !/uv.lock
-!/entrypoint.sh
 !/entrypoint-dev.sh
-!/manage.sh
-!/icon.svg
 **/__pycache__

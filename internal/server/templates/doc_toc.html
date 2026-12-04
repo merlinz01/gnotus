@@ -1,0 +1,8 @@
+<aside class="doc-toc">
+  <h2 class="doc-toc-heading">In this page</h2>
+  <ul class="doc-toc-list">
+    {{- range .doc.Subtitles }}
+    <li><a href="#{{ .Hash }}">{{ .Title }}</a></li>
+    {{- end }}
+  </ul>
+</aside>
