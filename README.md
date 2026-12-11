@@ -196,9 +196,9 @@ The server applies any pending database migrations when it starts.
 
 > [!NOTE]
 > Gnotus was rewritten in Go. The Go version takes over the database of the Python version,
-> and logged-in users stay logged in. The database must have all the migrations of the
-> last Python release applied, which happens when that release starts; the Go version
-> refuses to start otherwise, and asks you to run the last Python release once first.
+> from any release, and logged-in users stay logged in. Its migrations are ports of the
+> Python version's and are recorded in the same `aerich` table, so it applies only the
+> ones the database doesn't have yet.
 
 ## Development
 
@@ -292,7 +292,8 @@ The server serves both the API (under `/api`) and the pages:
 - `cmd/gnotus/` is the command-line entry point.
 - `internal/server/` has the API and page handlers, and renders the pages with the templates in `internal/server/templates/`.
   Each page is also available as a partial (with `?_partial=1`) containing just its content.
-- `internal/store/` keeps the data in SQLite; its `migrations/` subfolder has the schema migrations.
+- `internal/store/` keeps the data in SQLite; its `migrations/` subfolder has the schema migrations,
+  starting with ports of the Python version's aerich migrations.
 - `internal/markdown/` renders the documents' Markdown to sanitized HTML.
 - `internal/search/` indexes and searches the documents with Meilisearch.
 - `app/static/app.js` swaps the page partials into the page when navigating,

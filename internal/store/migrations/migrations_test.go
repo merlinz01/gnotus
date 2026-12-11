@@ -1,0 +1,147 @@
+package migrations
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"testing"
+
+	_ "modernc.org/sqlite"
+)
+
+func TestMain(m *testing.M) {
+	slog.SetDefault(slog.New(slog.NewTextHandler(io.Discard, nil)))
+	os.Exit(m.Run())
+}
+
+func openDB(t *testing.T) *sql.DB {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "gnotus.db")
+	db, err := sql.Open("sqlite", "file:"+path+"?_pragma=foreign_keys(1)&_txlock=immediate")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	return db
+}
+
+func exec(t *testing.T, db *sql.DB, query string, args ...any) {
+	t.Helper()
+	if _, err := db.Exec(query, args...); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func upTo(version int) []Migration {
+	for i, m := range All {
+		if m.Version > version {
+			return All[:i]
+		}
+	}
+	return All
+}
+
+func appliedNames(t *testing.T, db *sql.DB) []string {
+	t.Helper()
+	rows, err := db.Query(`SELECT "version" FROM "aerich" WHERE "app" = 'gnotus' ORDER BY "id"`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var names []string
+	for rows.Next() {
+		var name string
+		rows.Scan(&name)
+		names = append(names, name)
+	}
+	return names
+}
+
+func TestNewDatabase(t *testing.T) {
+	db := openDB(t)
+	ctx := context.Background()
+	for range 2 {
+		if err := Run(ctx, db); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if names := appliedNames(t, db); len(names) != len(All) {
+		t.Fatalf("applied %v", names)
+	}
+	var title, urlpath, slug string
+	var public bool
+	if err := db.QueryRow(`SELECT "title", "urlpath", "slug", "public" FROM "docs" WHERE "parent_id" IS NULL`).
+		Scan(&title, &urlpath, &slug, &public); err != nil {
+		t.Fatal(err)
+	}
+	if title != "Home" || urlpath != "/" || slug != "" || !public {
+		t.Fatalf("home page %q %q %q %v", title, urlpath, slug, public)
+	}
+	// aerich's models state is recorded
+	var content string
+	db.QueryRow(`SELECT "content" FROM "aerich" WHERE "version" = ?`, All[len(All)-1].Name).Scan(&content)
+	var state map[string]any
+	if err := json.Unmarshal([]byte(content), &state); err != nil || state["gnotus.Doc"] == nil {
+		t.Fatalf("content %.100q: %v", content, err)
+	}
+}
+
+// A database the Python version migrated partway is brought up to date by
+// applying only the migrations not in the aerich table.
+func TestOldPythonDatabase(t *testing.T) {
+	db := openDB(t)
+	ctx := context.Background()
+	if err := run(ctx, db, upTo(10)); err != nil {
+		t.Fatal(err)
+	}
+	exec(t, db, `INSERT INTO "docs" ("title", "urlpath", "public", "metadata", "markdown", "html")
+		VALUES ('A', 'a', 1, '{"subtitles": [{"title": "Hi", "hash": "section-hi"}]}', '', '')`)
+	exec(t, db, `INSERT INTO "docs" ("title", "urlpath", "public", "metadata", "markdown", "html", "parent_id")
+		VALUES ('B', 'a/b', 0, '{}', '', '', 1)`)
+	if err := Run(ctx, db); err != nil {
+		t.Fatal(err)
+	}
+	if names := appliedNames(t, db); len(names) != len(All) || names[0] != All[0].Name {
+		t.Fatalf("applied %v", names)
+	}
+	rows, err := db.Query(`SELECT d."urlpath", d."slug", d."subtitles", p."urlpath"
+		FROM "docs" d LEFT JOIN "docs" p ON p."id" = d."parent_id" ORDER BY d."id"`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var got [][4]string
+	for rows.Next() {
+		var r [4]string
+		var parent sql.NullString
+		rows.Scan(&r[0], &r[1], &r[2], &parent)
+		r[3] = parent.String
+		got = append(got, r)
+	}
+	want := [][4]string{
+		{"/a", "a", `[{"title":"Hi","hash":"section-hi"}]`, "/"},
+		{"/a/b", "b", "[]", "/a"},
+		{"/", "", "[]", ""},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("docs %v", got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("doc %d: got %q, want %q", i, got[i], want[i])
+		}
+	}
+}
+
+func TestDecodeState(t *testing.T) {
+	for _, m := range All {
+		content, err := decodeState(m.State)
+		if err != nil || !json.Valid([]byte(content)) {
+			t.Errorf("%s: %v", m.Name, err)
+		}
+	}
+}

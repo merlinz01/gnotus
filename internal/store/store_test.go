@@ -2,14 +2,12 @@ package store
 
 import (
 	"context"
-	"database/sql"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/merlinz01/gnotus/internal/store/migrations"
 	_ "modernc.org/sqlite"
 )
 
@@ -44,46 +42,28 @@ func TestMigrateNewDatabase(t *testing.T) {
 	}
 }
 
-// pythonDatabase creates a database like the Python version of Gnotus
-// left it, with its migration tool's table at the migration.
-func pythonDatabase(t *testing.T, path, version string) {
-	t.Helper()
-	raw, err := sql.Open("sqlite", "file:"+path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer raw.Close()
-	stmts := []string{
-		migrations.BaselineSchema,
-		`CREATE TABLE "aerich" ("id" INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
-			"version" VARCHAR(255) NOT NULL, "app" VARCHAR(100) NOT NULL, "content" JSON NOT NULL)`,
-		`INSERT INTO "aerich" ("version", "app", "content") VALUES ('6_20250612183301_None.py', 'gnotus', '{}')`,
-		`INSERT INTO "aerich" ("version", "app", "content") VALUES ('` + version + `', 'gnotus', '{}')`,
-		`INSERT INTO "users" ("created_at", "updated_at", "username", "password_hash", "role", "is_active")
-			VALUES ('2025-06-13 18:04:08.323461+00:00', '2025-06-13 18:04:08.323461+00:00', 'admin', 'x', 2, 1)`,
-		`INSERT INTO "docs" ("created_at", "updated_at", "title", "slug", "urlpath", "public", "markdown", "html", "subtitles")
-			VALUES ('2026-01-15 17:41:14', '2026-01-15 17:41:14', 'Home', '', '/', 1, '', '', '[]')`,
-		`INSERT INTO "docs" ("created_at", "updated_at", "title", "slug", "urlpath", "public", "markdown", "html",
-			"parent_id", "subtitles", "summary")
-			VALUES ('2025-06-14 22:50:45.397159+00:00', '2026-01-15 21:09:13+00:00', 'Guide', 'guide', '/guide', 1,
-			'# Hi', '<h1>Hi</h1>', 1, '[{"title":"Hi","hash":"section-hi"}]', NULL)`,
-	}
-	for _, stmt := range stmts {
-		if _, err := raw.Exec(stmt); err != nil {
-			t.Fatal(err)
-		}
-	}
-}
-
-func TestMigratePythonDatabase(t *testing.T) {
-	db, path := openTestDB(t)
-	pythonDatabase(t, path, "18_20261017202047_doc_subtitles.py")
+// Timestamps written by the Python version, or by SQLite's
+// CURRENT_TIMESTAMP, are read too.
+func TestReadPythonTimestamps(t *testing.T) {
+	db, _ := openTestDB(t)
 	ctx := context.Background()
 	if err := db.Migrate(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if n, _ := db.CountDocs(ctx); n != 2 {
-		t.Fatalf("%d documents, want 2", n)
+	stmts := []string{
+		`UPDATE "docs" SET "created_at" = '2026-01-15 17:41:14' WHERE "parent_id" IS NULL`,
+		`INSERT INTO "users" ("created_at", "updated_at", "username", "password_hash", "role", "is_active")
+			VALUES ('2025-06-13 18:04:08.323461+00:00', '2025-06-13 18:04:08.323461+00:00', 'admin', 'x', 2, 1)`,
+		`INSERT INTO "docs" ("created_at", "updated_at", "title", "slug", "urlpath", "public", "markdown", "html",
+			"parent_id", "subtitles", "summary")
+			SELECT '2025-06-14 22:50:45.397159+00:00', '2026-01-15 21:09:13+00:00', 'Guide', 'guide', '/guide', 1,
+			'# Hi', '<h1>Hi</h1>', "id", '[{"title":"Hi","hash":"section-hi"}]', NULL
+			FROM "docs" WHERE "parent_id" IS NULL`,
+	}
+	for _, stmt := range stmts {
+		if _, err := db.Exec(stmt); err != nil {
+			t.Fatal(err)
+		}
 	}
 	guide, err := db.DocByURLPath(ctx, "/guide")
 	if err != nil {
@@ -101,15 +81,6 @@ func TestMigratePythonDatabase(t *testing.T) {
 	user, err := db.UserByUsername(ctx, "admin")
 	if err != nil || user.Role != RoleAdmin || !user.IsActive {
 		t.Fatalf("unexpected user %+v, %v", user, err)
-	}
-}
-
-func TestMigrateOldPythonDatabase(t *testing.T) {
-	db, path := openTestDB(t)
-	pythonDatabase(t, path, "17_20261017163005_doc_summary.py")
-	err := db.Migrate(context.Background())
-	if err == nil || !strings.Contains(err.Error(), "older Python version") {
-		t.Fatalf("unexpected error %v", err)
 	}
 }
 
