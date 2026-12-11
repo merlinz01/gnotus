@@ -198,6 +198,7 @@ The server applies any pending database migrations when it starts.
 > Gnotus was rewritten in Go. The Go version takes over the database of the Python version,
 > from any release, and logged-in users stay logged in. Its first migrations are ports of
 > the Python version's, and it skips the ones the Python version recorded in its `aerich` table.
+> It then removes that table, so the Python version can't be run on the database afterwards.
 
 ## Development
 

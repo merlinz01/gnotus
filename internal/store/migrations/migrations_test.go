@@ -158,9 +158,10 @@ func TestCurrentPythonDatabase(t *testing.T) {
 	if names := appliedNames(t, db); len(names) != len(All) {
 		t.Fatalf("applied %v", names)
 	}
-	var docs int
+	var docs, aerich int
 	db.QueryRow(`SELECT COUNT(*) FROM "docs"`).Scan(&docs)
-	if docs != 1 {
-		t.Fatalf("%d docs", docs)
+	db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE name = 'aerich'`).Scan(&aerich)
+	if docs != 1 || aerich != 0 {
+		t.Fatalf("%d docs, %d aerich tables", docs, aerich)
 	}
 }
