@@ -3,7 +3,6 @@ package migrations
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"io"
 	"log/slog"
 	"os"
@@ -47,7 +46,7 @@ func upTo(version int) []Migration {
 
 func appliedNames(t *testing.T, db *sql.DB) []string {
 	t.Helper()
-	rows, err := db.Query(`SELECT "version" FROM "aerich" WHERE "app" = 'gnotus' ORDER BY "id"`)
+	rows, err := db.Query(`SELECT "name" FROM "gnotus_migrations" ORDER BY "version"`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,12 +80,25 @@ func TestNewDatabase(t *testing.T) {
 	if title != "Home" || urlpath != "/" || slug != "" || !public {
 		t.Fatalf("home page %q %q %q %v", title, urlpath, slug, public)
 	}
-	// aerich's models state is recorded
-	var content string
-	db.QueryRow(`SELECT "content" FROM "aerich" WHERE "version" = ?`, All[len(All)-1].Name).Scan(&content)
-	var state map[string]any
-	if err := json.Unmarshal([]byte(content), &state); err != nil || state["gnotus.Doc"] == nil {
-		t.Fatalf("content %.100q: %v", content, err)
+	var aerich int
+	db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE name = 'aerich'`).Scan(&aerich)
+	if aerich != 0 {
+		t.Fatal("aerich table created")
+	}
+}
+
+// pythonDatabase makes the database like one the Python version migrated
+// up to the version, recording its migrations in the aerich table.
+func pythonDatabase(t *testing.T, db *sql.DB, version int) {
+	t.Helper()
+	if err := run(context.Background(), db, upTo(version)); err != nil {
+		t.Fatal(err)
+	}
+	exec(t, db, `DROP TABLE "gnotus_migrations"`)
+	exec(t, db, `CREATE TABLE "aerich" ("id" INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+		"version" VARCHAR(255) NOT NULL, "app" VARCHAR(100) NOT NULL, "content" JSON NOT NULL)`)
+	for _, m := range upTo(version) {
+		exec(t, db, `INSERT INTO "aerich" ("version", "app", "content") VALUES (?, 'gnotus', '{}')`, m.Aerich)
 	}
 }
 
@@ -95,9 +107,7 @@ func TestNewDatabase(t *testing.T) {
 func TestOldPythonDatabase(t *testing.T) {
 	db := openDB(t)
 	ctx := context.Background()
-	if err := run(ctx, db, upTo(10)); err != nil {
-		t.Fatal(err)
-	}
+	pythonDatabase(t, db, 10)
 	exec(t, db, `INSERT INTO "docs" ("title", "urlpath", "public", "metadata", "markdown", "html")
 		VALUES ('A', 'a', 1, '{"subtitles": [{"title": "Hi", "hash": "section-hi"}]}', '', '')`)
 	exec(t, db, `INSERT INTO "docs" ("title", "urlpath", "public", "metadata", "markdown", "html", "parent_id")
@@ -105,7 +115,7 @@ func TestOldPythonDatabase(t *testing.T) {
 	if err := Run(ctx, db); err != nil {
 		t.Fatal(err)
 	}
-	if names := appliedNames(t, db); len(names) != len(All) || names[0] != All[0].Name {
+	if names := appliedNames(t, db); len(names) != len(All) {
 		t.Fatalf("applied %v", names)
 	}
 	rows, err := db.Query(`SELECT d."urlpath", d."slug", d."subtitles", p."urlpath"
@@ -137,11 +147,20 @@ func TestOldPythonDatabase(t *testing.T) {
 	}
 }
 
-func TestDecodeState(t *testing.T) {
-	for _, m := range All {
-		content, err := decodeState(m.State)
-		if err != nil || !json.Valid([]byte(content)) {
-			t.Errorf("%s: %v", m.Name, err)
-		}
+// A database the Python version fully migrated isn't changed.
+func TestCurrentPythonDatabase(t *testing.T) {
+	db := openDB(t)
+	pythonDatabase(t, db, 18)
+	// Applying the migrations again would fail
+	if err := Run(context.Background(), db); err != nil {
+		t.Fatal(err)
+	}
+	if names := appliedNames(t, db); len(names) != len(All) {
+		t.Fatalf("applied %v", names)
+	}
+	var docs int
+	db.QueryRow(`SELECT COUNT(*) FROM "docs"`).Scan(&docs)
+	if docs != 1 {
+		t.Fatalf("%d docs", docs)
 	}
 }
