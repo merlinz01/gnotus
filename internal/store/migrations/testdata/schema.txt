@@ -1,0 +1,75 @@
+table docs
+  column created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+  column updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+  column id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT
+  column title VARCHAR(255) NOT NULL
+  column urlpath VARCHAR(255) NOT NULL
+  column public INT NOT NULL DEFAULT 0
+  column markdown TEXT NOT NULL
+  column html TEXT NOT NULL
+  column order INT NOT NULL DEFAULT 0
+  column parent_id INT
+  column updated_by_id INT
+  column slug VARCHAR(100) NOT NULL DEFAULT ''
+  column summary TEXT
+  column subtitles JSON NOT NULL DEFAULT '[]'
+  unique index (automatic) (urlpath) origin=u partial=0
+  unique index uid_docs_parent__f589ab (parent_id, slug) origin=c partial=0
+  foreign key parent_id -> docs(id) ON UPDATE NO ACTION ON DELETE CASCADE
+  foreign key updated_by_id -> users(id) ON UPDATE NO ACTION ON DELETE SET NULL
+table gnotus_migrations
+  column version INTEGER NOT NULL PRIMARY KEY
+  column name VARCHAR(255) NOT NULL
+  column applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+table revisions
+  column id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT
+  column markdown TEXT NOT NULL
+  column html TEXT NOT NULL
+  column created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+  column created_by_id INT
+  column doc_id INT NOT NULL
+  foreign key created_by_id -> users(id) ON UPDATE NO ACTION ON DELETE SET NULL
+  foreign key doc_id -> docs(id) ON UPDATE NO ACTION ON DELETE CASCADE
+table settings
+  column created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+  column updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+  column key VARCHAR(50) NOT NULL PRIMARY KEY
+  column value TEXT NOT NULL
+  unique index (automatic) (key) origin=pk partial=0
+table shareable_links
+  column created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+  column updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+  column id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT
+  column token VARCHAR(64) NOT NULL
+  column expires_at TIMESTAMP
+  column last_accessed_at TIMESTAMP
+  column access_count INT NOT NULL DEFAULT 0
+  column created_by_id INT
+  column doc_id INT NOT NULL
+  index idx_shareable_l_token_1b28b0 (token) origin=c partial=0
+  unique index (automatic) (token) origin=u partial=0
+  foreign key created_by_id -> users(id) ON UPDATE NO ACTION ON DELETE SET NULL
+  foreign key doc_id -> docs(id) ON UPDATE NO ACTION ON DELETE CASCADE
+table uploads
+  column created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+  column updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+  column id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT
+  column filename VARCHAR(256) NOT NULL
+  column content_type VARCHAR(128) NOT NULL
+  column size INT NOT NULL
+  column public INT NOT NULL DEFAULT 0
+  column storage_path VARCHAR(256) NOT NULL
+  column created_by_id INT
+  column doc_id INT
+  unique index (automatic) (storage_path) origin=u partial=0
+  foreign key created_by_id -> users(id) ON UPDATE NO ACTION ON DELETE SET NULL
+  foreign key doc_id -> docs(id) ON UPDATE NO ACTION ON DELETE SET NULL
+table users
+  column created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+  column updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+  column id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT
+  column username VARCHAR(50) NOT NULL
+  column password_hash VARCHAR(1024) NOT NULL
+  column role SMALLINT NOT NULL DEFAULT 1
+  column is_active INT NOT NULL DEFAULT 1
+  unique index (automatic) (username) origin=u partial=0
