@@ -344,69 +344,12 @@ func setAttr(n *html.Node, key, val string) {
 	n.Attr = append(n.Attr, html.Attribute{Key: key, Val: val})
 }
 
-var voidElements = map[string]bool{
-	"area": true, "base": true, "br": true, "col": true, "embed": true, "hr": true, "img": true,
-	"input": true, "keygen": true, "link": true, "meta": true, "param": true, "source": true,
-	"track": true, "wbr": true,
-}
-
-var textEscaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
-var attrEscaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;")
-
-// renderNodes serializes HTML nodes, escaping only what must be escaped,
-// as the Python version of Gnotus did.
+// renderNodes serializes HTML nodes.
 func renderNodes(nodes []*html.Node) string {
 	var b strings.Builder
 	for _, n := range nodes {
-		renderNode(&b, n)
+		// Writing to a strings.Builder doesn't fail
+		_ = html.Render(&b, n)
 	}
 	return b.String()
-}
-
-func renderNode(b *strings.Builder, n *html.Node) {
-	switch n.Type {
-	case html.TextNode:
-		if p := n.Parent; p != nil && p.Type == html.ElementNode &&
-			(p.DataAtom == atom.Script || p.DataAtom == atom.Style) {
-			b.WriteString(n.Data)
-		} else {
-			textEscaper.WriteString(b, n.Data)
-		}
-	case html.ElementNode:
-		b.WriteByte('<')
-		b.WriteString(n.Data)
-		for _, a := range n.Attr {
-			b.WriteByte(' ')
-			if a.Namespace != "" {
-				b.WriteString(a.Namespace + ":")
-			}
-			b.WriteString(a.Key)
-			b.WriteString(`="`)
-			attrEscaper.WriteString(b, a.Val)
-			b.WriteByte('"')
-		}
-		if voidElements[n.Data] {
-			b.WriteString("/>")
-			return
-		}
-		b.WriteByte('>')
-		// The parser drops a newline at the start of these elements,
-		// so one that's left must be doubled to be kept
-		if c := n.FirstChild; c != nil && c.Type == html.TextNode && strings.HasPrefix(c.Data, "\n") &&
-			(n.DataAtom == atom.Pre || n.DataAtom == atom.Textarea || n.DataAtom == atom.Listing) {
-			b.WriteByte('\n')
-		}
-		for c := n.FirstChild; c != nil; c = c.NextSibling {
-			renderNode(b, c)
-		}
-		b.WriteString("</")
-		b.WriteString(n.Data)
-		b.WriteByte('>')
-	case html.CommentNode:
-		b.WriteString("<!--" + n.Data + "-->")
-	case html.DocumentNode:
-		for c := n.FirstChild; c != nil; c = c.NextSibling {
-			renderNode(b, c)
-		}
-	}
 }
