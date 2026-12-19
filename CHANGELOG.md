@@ -10,7 +10,7 @@ and Gnotus follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Removed
 
 - The image is no longer also published as `merlinz01/gnotus-backend`, whose last version is 0.3.0.
-  If your `compose.yml` uses it, follow the note in the README's [Upgrading](README.md#upgrading) section.
+  If your `compose.yml` uses it, follow [Upgrading older deployments](docs/upgrading.md#upgrading-older-deployments).
 
 ## [0.3.0] - 2026-12-19
 
@@ -32,7 +32,7 @@ and make the changes to it described below.
 ### Added
 
 - `gnotus backup` copies the database, even while the server is running.
-  See [Backups](README.md#backups) in the README.
+  See [Backups](docs/backups.md).
 - A health check: the server answers `/_health` if it can read the database, and
   `compose.yml` checks it with the new `gnotus healthcheck` command, so `docker compose ps`
   shows whether Gnotus is healthy.
