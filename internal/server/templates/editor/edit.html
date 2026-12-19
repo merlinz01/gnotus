@@ -67,7 +67,7 @@
       <div class="editor-fields">
         <div class="editor-field">
           <label class="label editor-field-label" for="doc-edit-title">Title</label>
-          <input type="text" id="doc-edit-title" name="title" value="{{ .doc.Title }}" class="input" required>
+          <input type="text" id="doc-edit-title" name="title" value="{{ .doc.Title }}" class="input" required maxlength="255">
         </div>
         <label for="doc-edit-public" class="editor-public-toggle">
           <input type="checkbox" name="public" id="doc-edit-public" class="toggle toggle-primary"{{ if .doc.Public }} checked{{ end }}>

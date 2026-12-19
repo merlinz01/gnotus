@@ -83,6 +83,37 @@ func TestJSONBodySizeLimit(t *testing.T) {
 		expectStatus(http.StatusOK)
 }
 
+// Test the length limits of usernames, titles and the site name.
+func TestLengthLimits(t *testing.T) {
+	env := newTestEnv(t)
+	home := env.createHome()
+	c := env.client().loginAs(env.admin())
+	for _, tc := range []struct {
+		method, path string
+		body         map[string]any
+		want         string
+	}{
+		{http.MethodPost, "/api/users/", map[string]any{"username": strings.Repeat("u", 51), "role": 1,
+			"password": "password1"}, "username: must be at most 50 characters long"},
+		{http.MethodPost, "/api/docs/", map[string]any{"parent_id": home.ID, "title": strings.Repeat("t", 256),
+			"slug": "long"}, "title: must be at most 255 characters long"},
+		{http.MethodPost, "/api/docs/", map[string]any{"parent_id": home.ID, "title": "", "slug": "empty"},
+			"title: must be at least 1 character long"},
+		{http.MethodPut, "/api/docs/" + strconv.FormatInt(home.ID, 10), map[string]any{"title": ""},
+			"title: must be at least 1 character long"},
+		{http.MethodPut, "/api/config", map[string]any{"site_name": strings.Repeat("s", 101)},
+			"site_name: must be at most 100 characters long"},
+	} {
+		resp := c.do(tc.method, tc.path, tc.body).expectStatus(http.StatusUnprocessableEntity)
+		if resp.Detail() != tc.want {
+			t.Errorf("%s %s: detail is %q, want %q", tc.method, tc.path, resp.Detail(), tc.want)
+		}
+	}
+	// Characters are counted, not bytes
+	c.post("/api/users/", map[string]any{"username": strings.Repeat("é", 50), "role": 1, "password": "password1"}).
+		expectStatus(http.StatusCreated)
+}
+
 // Test that the errors don't repeat what was sent, like a password.
 func TestValidationErrorsDontRepeatInput(t *testing.T) {
 	env := newTestEnv(t)

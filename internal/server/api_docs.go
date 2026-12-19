@@ -50,6 +50,8 @@ func updateContent(d *store.Doc) {
 	}
 }
 
+const titleMaxLength = 255
+
 var slugRE = regexp.MustCompile(`^[a-zA-Z0-9\-_]+$`)
 
 func validateSlug(slug string) error {
@@ -94,7 +96,7 @@ func (s *Server) createDoc(w http.ResponseWriter, r *http.Request) error {
 	p := &params{}
 	body := readJSON(r, p)
 	parentID := body.Int("parent_id")
-	title := body.String("title", 0, 0)
+	title := body.String("title", 1, titleMaxLength)
 	slug := body.String("slug", 0, 0)
 	public := body.OptBool("public")
 	if err := p.err(); err != nil {
@@ -154,7 +156,7 @@ func (s *Server) updateDoc(w http.ResponseWriter, r *http.Request) error {
 	}
 	body := readJSONLimit(r, p, maxDocJSONBody)
 	parentID := body.OptInt("parent_id")
-	title := body.OptString("title", 0, 0)
+	title := body.OptString("title", 1, titleMaxLength)
 	slug := body.OptString("slug", 0, 0)
 	newMarkdown := body.OptString("markdown", 0, 0)
 	public := body.OptBool("public")

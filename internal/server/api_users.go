@@ -12,6 +12,7 @@ import (
 
 const (
 	usernameMinLength = 3
+	usernameMaxLength = 50
 	passwordMinLength = 8
 )
 
@@ -151,7 +152,7 @@ func (s *Server) createUser(w http.ResponseWriter, r *http.Request) error {
 	}
 	p := &params{}
 	body := readJSON(r, p)
-	username := body.String("username", usernameMinLength, 0)
+	username := body.String("username", usernameMinLength, usernameMaxLength)
 	role := body.role("role", true)
 	pw := body.String("password", passwordMinLength, 0)
 	isActive := body.OptBool("is_active")
@@ -203,7 +204,7 @@ func (s *Server) updateUser(w http.ResponseWriter, r *http.Request) error {
 		p.errs = append(p.errs, err.(validationErrors)...)
 	}
 	body := readJSON(r, p)
-	username := body.OptString("username", usernameMinLength, 0)
+	username := body.OptString("username", usernameMinLength, usernameMaxLength)
 	role := body.role("role", false)
 	isActive := body.OptBool("is_active")
 	if err := p.err(); err != nil {

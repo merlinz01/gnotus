@@ -34,7 +34,7 @@ func (s *Server) updateConfig(w http.ResponseWriter, r *http.Request) error {
 	p := &params{}
 	body := readJSON(r, p)
 	values := map[string]*string{
-		"site_name":            body.OptString("site_name", 0, 0),
+		"site_name":            body.OptString("site_name", 1, 100),
 		"primary_color":        body.color("primary_color"),
 		"secondary_color":      body.color("secondary_color"),
 		"primary_color_dark":   body.color("primary_color_dark"),

@@ -23,6 +23,8 @@ and Gnotus follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   numbers in strings like `"5"` and booleans like `1` or `"yes"` are no longer accepted.
 - The only active admin can't be deleted, deactivated or made a non-admin,
   so there's always someone who can manage the users and settings.
+- Usernames can be at most 50 characters long, document titles 255 and the site name 100,
+  and titles and the site name can't be empty.
 
 ### Removed
 

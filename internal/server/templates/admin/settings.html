@@ -65,7 +65,7 @@
         </fieldset>
         <fieldset class="fieldset">
           <label class="label" for="site-name">Site Name</label>
-          <input id="site-name" type="text" name="site_name" class="input" value="{{ .config.SiteName }}">
+          <input id="site-name" type="text" name="site_name" class="input" value="{{ .config.SiteName }}" required maxlength="100">
         </fieldset>
         <div class="settings-colors">
           {{ template "color_field" (dict "name" "primary_color" "label" "Primary Color" "value" .config.PrimaryColor) }}

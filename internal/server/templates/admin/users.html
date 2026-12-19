@@ -77,7 +77,7 @@
       <h3 class="modal-title" data-add-title="Add User" data-edit-title="Edit User">Add User</h3>
       <fieldset class="fieldset">
         <label class="label" for="user-edit-username">Username</label>
-        <input id="user-edit-username" type="text" name="username" placeholder="Username" class="input" required minlength="3">
+        <input id="user-edit-username" type="text" name="username" placeholder="Username" class="input" required minlength="3" maxlength="50">
         <label class="label" for="user-edit-role">Role</label>
         <select id="user-edit-role" name="role" class="select">
           {{- range .roles }}
