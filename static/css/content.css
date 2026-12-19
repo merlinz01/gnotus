@@ -183,9 +183,9 @@ SOFTWARE. */
   padding: 0.2rem 0;
 }
 
-.gnotus-content ol li > *:first-child:not(ul):not(ol),
-.gnotus-content ul li > *:first-child:not(ul):not(ol) {
-  display: inline;
+/* Line up the first block of an item with its bullet or number */
+.gnotus-content li > :first-child {
+  margin-top: 0;
 }
 
 .gnotus-content p {
