@@ -88,57 +88,82 @@ SOFTWARE. */
   border-radius: 2px;
 }
 
-/* Headings */
+/* Headings. They have more space above than below, so each one goes with
+   the section it starts. Content headings are smaller than the page title. */
 .gnotus-content h1,
 .gnotus-content h2,
 .gnotus-content h3,
 .gnotus-content h4,
 .gnotus-content h5,
 .gnotus-content h6 {
+  margin: 1.5rem 0 0.5rem;
+  line-height: 1.25;
   text-wrap: balance;
   font-weight: bold;
+  /* Not flush with the top when jumped to */
+  scroll-margin-top: 1rem;
+}
+
+.gnotus-content h1,
+.gnotus-content h2 {
+  margin-top: 1.75rem;
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid color-mix(in oklab, var(--color-base-content) 14%, transparent);
+}
+
+/* A heading at the start is as far from the title as a paragraph would be */
+.gnotus-content > :is(h1, h2, h3, h4, h5, h6):first-child {
+  margin-top: 0.75rem;
 }
 
 .gnotus-content h1 {
-  font-size: 2rem;
-  margin: 1.25rem 0 0.5rem;
+  font-size: 1.75rem;
 }
 .gnotus-content h2 {
-  font-size: 1.75rem;
-  margin: 1rem 0 0.5rem;
+  font-size: 1.5rem;
 }
 .gnotus-content h3 {
-  font-size: 1.375rem;
-  margin: 0.75rem 0 0.5rem;
+  font-size: 1.25rem;
 }
 .gnotus-content h4 {
-  font-size: 1.25rem;
-  margin: 0.5rem 0;
+  font-size: 1.125rem;
 }
 .gnotus-content h5 {
-  font-size: 1.125rem;
-  margin: 0.5rem 0;
+  font-size: 1rem;
 }
 .gnotus-content h6 {
-  font-size: 1rem;
-  margin: 0.5rem 0;
+  font-size: 0.875rem;
+  color: var(--color-subtle);
 }
 
 .gnotus-content mark {
   padding: 0.1rem;
 }
 
+/* The # link after a heading shows when the heading is pointed at, or
+   always on touch screens, which can't point */
 .gnotus-content .heading-anchor {
+  margin-left: 0.4em;
   color: var(--color-subtle);
-  font-size: 1rem;
-  margin-left: 0.5rem;
-  opacity: 0.5;
+  font-size: 0.8em;
+  font-weight: normal;
   text-decoration: none;
+  opacity: 0;
   transition: opacity 0.2s ease-in-out;
 }
 
-.gnotus-content .heading-anchor:hover {
+.gnotus-content :hover > .heading-anchor,
+.gnotus-content .heading-anchor:focus-visible {
   opacity: 1;
+}
+
+@media (hover: none) {
+  .gnotus-content .heading-anchor {
+    opacity: 0.5;
+  }
+}
+
+.gnotus-content .heading-anchor:hover {
   color: var(--color-primary);
 }
 

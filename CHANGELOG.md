@@ -43,6 +43,10 @@ and Gnotus follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   splitting words and numbers, the header has dark text on a light background instead of white on
   the secondary color, columns have lines between them, numbers line up, cells are aligned to
   the top, and tables have space above and below them.
+- Headings have more space above than below, so each goes with its section, and their sizes step
+  down more clearly, all smaller than the page title. First- and second-level headings are
+  underlined, as on GitHub, and a heading's `#` link only shows when the heading is pointed at,
+  or on touch screens.
 
 ### Removed
 
