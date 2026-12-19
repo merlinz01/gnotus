@@ -44,6 +44,8 @@ and Gnotus follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - List items that start with a code block, quote or table show it as a block, lined up with
   the bullet. Before, it was squeezed onto the bullet's line, and quotes came apart.
 - Nested lists follow on from their item without a gap above and below them.
+- Inline code has no space around it outside its background, so punctuation right after it
+  doesn't look detached, and code in a link has the link's color.
 - If uploading a new site icon fails, the old icon is kept. Before, it was deleted first,
   so the default icon came back.
 - Uploads are accepted when the browser sends a content type with parameters, like

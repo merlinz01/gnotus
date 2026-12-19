@@ -209,7 +209,6 @@ SOFTWARE. */
   color: var(--color-secondary);
   background-color: var(--color-base-300);
   border-radius: var(--border-radius);
-  margin: 0 0.1rem;
   padding: 0.1rem 0.3rem;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
@@ -217,8 +216,12 @@ SOFTWARE. */
 
 .gnotus-content pre code {
   background-color: transparent;
-  margin: 0;
   padding: 0;
+}
+
+/* Code in a link looks like part of the link */
+.gnotus-content a code {
+  color: inherit;
 }
 
 /* Links */
