@@ -26,6 +26,7 @@ for both public and internal documentation.
 - [Upgrading](#upgrading)
 - [Management commands](#management-commands)
 - [Development](#development)
+- [Security](#security)
 - [License](#license)
 
 ## Features
@@ -240,6 +241,10 @@ which you can run in a deployment with `docker compose exec gnotus gnotus <comma
 ## Development
 
 See [DEVELOPMENT.md](DEVELOPMENT.md) for how to run Gnotus from source, the project layout and how to release.
+
+## Security
+
+Please report vulnerabilities privately, as described in [SECURITY.md](SECURITY.md).
 
 ## License
 
