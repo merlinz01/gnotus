@@ -49,3 +49,22 @@ func TestSettingsFromEnvironment(t *testing.T) {
 		t.Fatalf("AllowedUploadFilenameExtensions is %q", s.AllowedUploadFilenameExtensions)
 	}
 }
+
+// Test that empty or short secret keys are refused, as an unset variable in
+// compose.yml gives an empty one.
+func TestShortSecretKeys(t *testing.T) {
+	for _, name := range []string{"GNOTUS_SESSION_SECRET_KEY", "GNOTUS_CSRF_SECRET_KEY"} {
+		for _, key := range []string{"", "short"} {
+			configIsolate(t)
+			t.Setenv(name, key)
+			if _, err := Load(); err == nil {
+				t.Fatalf("%s=%q was accepted", name, key)
+			}
+		}
+		configIsolate(t)
+		t.Setenv(name, "a-long-enough-secret-key")
+		if _, err := Load(); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+	}
+}

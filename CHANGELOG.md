@@ -7,6 +7,14 @@ and Gnotus follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Security
+
+- The server refuses to start if `GNOTUS_SESSION_SECRET_KEY` or `GNOTUS_CSRF_SECRET_KEY`
+  is set to fewer than 16 characters. An empty key, as given by `compose.yml` when `SECRET_KEY`
+  was missing from `.env`, let anyone forge a login. `compose.yml` now refuses to start
+  without `SECRET_KEY`; download the new one, or change `${SECRET_KEY}` in yours
+  to `${SECRET_KEY:?Set SECRET_KEY in .env}`.
+
 ## [0.2.0] - 2026-12-19
 
 ### Changed

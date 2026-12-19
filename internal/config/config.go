@@ -261,6 +261,11 @@ func ParseBool(raw string) (bool, error) {
 
 var frameAncestorRE = regexp.MustCompile(`^[^\s;,'"]+$`)
 
+// minSecretKeyLength is the shortest secret key allowed, so that a key left
+// empty by mistake, as by an unset variable in compose.yml, can't be used to
+// sign sessions anyone could forge.
+const minSecretKeyLength = 16
+
 // Validate checks the settings and normalizes the base URL.
 func (s *Settings) Validate() error {
 	if !slices.Contains([]string{"CRITICAL", "ERROR", "WARNING", "INFO", "DEBUG"}, s.LogLevel) {
@@ -272,6 +277,15 @@ func (s *Settings) Validate() error {
 	} {
 		if !slices.Contains([]string{"lax", "strict", "none"}, v.value) {
 			return fmt.Errorf("%s%s: must be lax, strict or none", prefix, v.name)
+		}
+	}
+	for _, v := range []struct{ name, value string }{
+		{"SESSION_SECRET_KEY", s.SessionSecretKey},
+		{"CSRF_SECRET_KEY", s.CSRFSecretKey},
+	} {
+		if len(v.value) < minSecretKeyLength {
+			return fmt.Errorf("%s%s: must be at least %d characters; "+
+				"leave it unset to use a random key", prefix, v.name, minSecretKeyLength)
 		}
 	}
 	// Keep the sources from breaking out of the CSP directive
