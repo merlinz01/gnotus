@@ -405,12 +405,23 @@ func (s *Server) sessions(next http.Handler) http.Handler {
 // The methods allowed for cross-origin requests
 const corsMethods = "DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT"
 
-// cors allows requests with credentials from the configured origins.
+// cors allows requests with credentials from the configured origins, and
+// without credentials from any origin if "*" is configured. Allowing
+// credentials from any origin would let every site read the pages and API as
+// the user.
 func (s *Server) cors(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		origin := r.Header.Get("Origin")
-		allowed := origin != "" && (slices.Contains(s.settings.CORSOrigins, origin) ||
-			slices.Contains(s.settings.CORSOrigins, "*"))
+		listed := origin != "" && slices.Contains(s.settings.CORSOrigins, origin)
+		allowed := listed || (origin != "" && slices.Contains(s.settings.CORSOrigins, "*"))
+		allowOrigin := func(h http.Header) {
+			if listed {
+				h.Set("Access-Control-Allow-Origin", origin)
+				h.Set("Access-Control-Allow-Credentials", "true")
+			} else {
+				h.Set("Access-Control-Allow-Origin", "*")
+			}
+		}
 		if r.Method == http.MethodOptions && origin != "" && r.Header.Get("Access-Control-Request-Method") != "" {
 			h := w.Header()
 			h.Add("Vary", "Origin")
@@ -420,8 +431,7 @@ func (s *Server) cors(next http.Handler) http.Handler {
 				w.Write([]byte("Disallowed CORS origin"))
 				return
 			}
-			h.Set("Access-Control-Allow-Origin", origin)
-			h.Set("Access-Control-Allow-Credentials", "true")
+			allowOrigin(h)
 			h.Set("Access-Control-Allow-Methods", corsMethods)
 			if headers := r.Header.Get("Access-Control-Request-Headers"); headers != "" {
 				h.Set("Access-Control-Allow-Headers", headers)
@@ -433,8 +443,7 @@ func (s *Server) cors(next http.Handler) http.Handler {
 		}
 		if allowed {
 			h := w.Header()
-			h.Set("Access-Control-Allow-Origin", origin)
-			h.Set("Access-Control-Allow-Credentials", "true")
+			allowOrigin(h)
 			h.Add("Vary", "Origin")
 		}
 		next.ServeHTTP(w, r)

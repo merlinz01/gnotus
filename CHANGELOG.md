@@ -41,6 +41,10 @@ and Gnotus follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   that ran as a page or script of the site.
 - At most 4 passwords are checked or hashed at once, since each takes 64 MiB of memory.
   Before, many logins at once could use up the server's memory.
+- With `GNOTUS_CORS_ORIGINS` set to `["*"]`, other sites can only call the API anonymously.
+  Before, any site the user visited could read the pages and API as them, if the browser
+  sent the login cookie, as it does for other subdomains of the same domain.
+  Sites listed by name can still call it as the logged-in user.
 
 ## [0.3.0] - 2026-12-19
 
