@@ -55,7 +55,11 @@ func newMarkdown() goldmark.Markdown {
 	)
 	return goldmark.New(
 		goldmark.WithParser(p),
-		goldmark.WithExtensions(extension.Table, extension.Linkify),
+		goldmark.WithExtensions(
+			// The sanitizer removes style attributes, so the alignment goes in align
+			extension.NewTable(extension.WithTableCellAlignMethod(extension.TableCellAlignAttribute)),
+			extension.Linkify,
+		),
 		goldmark.WithRendererOptions(
 			ghtml.WithUnsafe(), // Raw HTML is sanitized afterwards
 			renderer.WithNodeRenderers(util.Prioritized(strikethroughRenderer{}, 500)),

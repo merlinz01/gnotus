@@ -291,8 +291,16 @@ SOFTWARE. */
 .gnotus-content table td,
 .gnotus-content table th {
   padding: 0.4rem 0.8rem;
-  text-align: center;
+  text-align: left;
   word-break: break-word;
+}
+
+.gnotus-content table [align='center'] {
+  text-align: center;
+}
+
+.gnotus-content table [align='right'] {
+  text-align: right;
 }
 
 .gnotus-content table thead {
@@ -306,11 +314,6 @@ SOFTWARE. */
 
 .gnotus-content table thead tr:first-child th:last-child {
   border-top-right-radius: var(--border-radius);
-}
-
-.gnotus-content table thead th:first-child,
-.gnotus-content table tr td:first-child {
-  text-align: left;
 }
 
 .gnotus-content table tbody tr:nth-child(even) {

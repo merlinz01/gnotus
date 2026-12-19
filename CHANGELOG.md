@@ -38,6 +38,9 @@ and Gnotus follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Table columns aligned with `:-:` or `-:` are centered or right-aligned, and other columns are
+  left-aligned. Before, the alignment was dropped, and all but the first column were centered.
+  Tables in documents saved before show the alignment once the document is saved again.
 - If uploading a new site icon fails, the old icon is kept. Before, it was deleted first,
   so the default icon came back.
 - Uploads are accepted when the browser sends a content type with parameters, like

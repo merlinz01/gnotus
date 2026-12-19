@@ -29,7 +29,8 @@ func TestRenderMatchesPython(t *testing.T) {
 	}
 	for _, c := range cases {
 		html, subtitles := Render(c.Markdown)
-		if normalizeHTML(html) != normalizeHTML(c.HTML) {
+		// Unlike the Python version's, table cells keep their alignment
+		if normalizeHTML(withoutCellAlignment(html)) != normalizeHTML(c.HTML) {
 			t.Errorf("Render(%q):\n got: %s\nwant: %s", c.Markdown, html, c.HTML)
 		}
 		if c.Subtitles == nil {
@@ -43,6 +44,10 @@ func TestRenderMatchesPython(t *testing.T) {
 		}
 	}
 }
+
+var cellAlignment = regexp.MustCompile(`(<t[hd]) align="(left|center|right)"`)
+
+func withoutCellAlignment(html string) string { return cellAlignment.ReplaceAllString(html, "$1") }
 
 var spaceBetweenTags = regexp.MustCompile(`>\s+<`)
 
@@ -95,6 +100,18 @@ func TestImageSize(t *testing.T) {
 		html, _ := Render(source)
 		if normalizeHTML(html) != normalizeHTML(want) {
 			t.Errorf("Render(%q):\n got: %s\nwant: %s", source, html, want)
+		}
+	}
+}
+
+func TestTableAlignment(t *testing.T) {
+	html, _ := Render("| a | b | c | d |\n| :- | :-: | -: | - |\n| 1 | 2 | 3 | 4 |")
+	for _, want := range []string{
+		`<th align="left">a</th>`, `<th align="center">b</th>`, `<th align="right">c</th>`, `<th>d</th>`,
+		`<td align="left">1</td>`, `<td align="center">2</td>`, `<td align="right">3</td>`, `<td>4</td>`,
+	} {
+		if !strings.Contains(html, want) {
+			t.Errorf("no %s in %s", want, html)
 		}
 	}
 }
