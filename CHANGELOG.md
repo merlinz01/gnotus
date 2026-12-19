@@ -45,6 +45,8 @@ and Gnotus follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Before, any site the user visited could read the pages and API as them, if the browser
   sent the login cookie, as it does for other subdomains of the same domain.
   Sites listed by name can still call it as the logged-in user.
+- API requests with a JSON body must send it with `Content-Type: application/json`.
+  Before, another site's form could log a visitor in as someone else.
 
 ## [0.3.0] - 2026-12-19
 

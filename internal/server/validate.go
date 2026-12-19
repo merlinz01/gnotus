@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"mime"
 	"net/http"
 	"slices"
 	"strconv"
@@ -241,9 +242,16 @@ func joinChoices(choices []string) string {
 	return strings.Join(choices[:len(choices)-1], ", ") + " or " + choices[len(choices)-1]
 }
 
-// readJSON reads a JSON object from the request body.
+// readJSON reads a JSON object from the request body, which must be sent
+// with the JSON media type. Other sites' forms can't send that, and their
+// scripts can only with permission from a CORS preflight request, so requests
+// that don't need the CSRF token, like logging in, can't be forged.
 func readJSON(r *http.Request, p *params) *fields {
 	f := &fields{p: p, values: map[string]value{}, invalid: true}
+	if t, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || t != "application/json" {
+		p.add("", "the request body must be JSON, sent with Content-Type: application/json")
+		return f
+	}
 	data, err := io.ReadAll(io.LimitReader(r.Body, 32<<20))
 	if err != nil {
 		return f.bodyError()

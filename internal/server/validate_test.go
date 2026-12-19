@@ -5,6 +5,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/merlinz01/gnotus/internal/store"
 )
 
 // Test the validation errors, which give each problem as "name: message".
@@ -33,14 +35,34 @@ func TestValidationErrors(t *testing.T) {
 		{"number as string", map[string]any{"username": 5, "role": 2, "password": "password1"},
 			"username: must be a string"},
 		{"not an object", []any{1}, "the request body must be a JSON object"},
-		{"null", nil, "the request body must be a JSON object"},
+		{"null", []byte("null"), "the request body must be a JSON object"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			resp := c.post("/api/users/", tc.body).expectStatus(http.StatusUnprocessableEntity)
+			resp := c.post("/api/users/", tc.body, withHeader("Content-Type", "application/json")).
+				expectStatus(http.StatusUnprocessableEntity)
 			if resp.Detail() != tc.want {
 				t.Fatalf("detail is %q, want %q", resp.Detail(), tc.want)
 			}
 		})
+	}
+}
+
+// Test that JSON bodies must be sent with the JSON media type, so other
+// sites' forms can't send them.
+func TestJSONBodyNeedsContentType(t *testing.T) {
+	env := newTestEnv(t)
+	env.createUser("user", "password1", store.RoleUser)
+	body := `{"username": "user", "password": "password1"}`
+	for _, contentType := range []string{"", "text/plain", "application/x-www-form-urlencoded", "multipart/form-data"} {
+		resp := env.client().post("/api/auth/login", body, withHeader("Content-Type", contentType)).
+			expectStatus(http.StatusUnprocessableEntity)
+		if want := "the request body must be JSON, sent with Content-Type: application/json"; resp.Detail() != want {
+			t.Fatalf("%q: detail is %q", contentType, resp.Detail())
+		}
+	}
+	for _, contentType := range []string{"application/json", "application/json; charset=utf-8", "Application/JSON"} {
+		env.client().post("/api/auth/login", body, withHeader("Content-Type", contentType)).
+			expectStatus(http.StatusOK)
 	}
 }
 
