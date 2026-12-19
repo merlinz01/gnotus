@@ -192,3 +192,35 @@ func TestMigrateBacksUpNextToDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestBackup(t *testing.T) {
+	db, path := openTestDB(t)
+	ctx := context.Background()
+	if err := db.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	db.Now = func() time.Time { return time.Date(2026, 1, 2, 15, 4, 5, 0, time.UTC) }
+	backupPath, err := db.Backup(ctx, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if backupPath != path+".backup-20260102-150405" {
+		t.Fatalf("backup path is %q", backupPath)
+	}
+	backup, err := Open(backupPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer backup.Close()
+	if n, err := backup.CountDocs(ctx); err != nil || n != 1 {
+		t.Fatalf("backup has %d documents, %v", n, err)
+	}
+	// An existing file isn't overwritten
+	if _, err := db.Backup(ctx, backupPath); err == nil {
+		t.Fatal("backed up over an existing file")
+	}
+	other := filepath.Join(t.TempDir(), "copy.db")
+	if got, err := db.Backup(ctx, other); err != nil || got != other {
+		t.Fatalf("backup to %q: %q, %v", other, got, err)
+	}
+}

@@ -33,6 +33,7 @@ Commands:
   create-user  Create a user
   dump         Dump the documents to Markdown files
   index        Rebuild the search index
+  backup       Copy the database, even while the server is running
   version      Print the version
 
 Settings are read from GNOTUS_* environment variables. Run
@@ -51,6 +52,7 @@ func main() {
 		"create-user": createUser,
 		"dump":        dumpDocs,
 		"index":       index,
+		"backup":      backupDB,
 		"version":     printVersion,
 	}
 	run, ok := commands[command]
@@ -86,6 +88,12 @@ func (e usageError) Error() string { return string(e) }
 
 // setup loads the settings, sets up logging and opens the migrated database.
 func setup() (*config.Settings, *store.DB, error) {
+	return open(true)
+}
+
+// open loads the settings, sets up logging and opens the database,
+// migrating it if asked to.
+func open(migrate bool) (*config.Settings, *store.DB, error) {
 	settings, err := config.Load()
 	if err != nil {
 		return nil, nil, fmt.Errorf("loading settings: %w", err)
@@ -101,6 +109,9 @@ func setup() (*config.Settings, *store.DB, error) {
 	db, err := store.Open(path)
 	if err != nil {
 		return nil, nil, err
+	}
+	if !migrate {
+		return settings, db, nil
 	}
 	if err := db.Migrate(context.Background()); err != nil {
 		db.Close()

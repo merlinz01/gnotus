@@ -24,6 +24,7 @@ for both public and internal documentation.
 - [Features](#features)
 - [Deployment](#deployment)
 - [Upgrading](#upgrading)
+- [Backups](#backups)
 - [Management commands](#management-commands)
 - [Development](#development)
 - [Security](#security)
@@ -226,6 +227,27 @@ The `merlinz01/gnotus` image has these tags:
 - `latest`: the latest release.
 - `edge`: the latest build of the main branch, which may not be ready for use.
 
+## Backups
+
+Everything Gnotus keeps is in the `data` directory: the database `gnotus.db` and the uploaded files in `uploads`.
+Don't copy `gnotus.db` while the server is running, as the copy may be inconsistent.
+Instead, have the server make a copy of the database:
+
+```bash
+docker compose exec gnotus gnotus backup
+```
+
+This writes a file like `data/gnotus.db.backup-20260102-150405`.
+Copy it and the `uploads` directory to somewhere safe, like another machine,
+and then delete it from `data`.
+Uploaded files are never changed once written, so the `uploads` directory can be copied at any time.
+
+To restore a backup, stop Gnotus with `docker compose down`, replace `data/gnotus.db` with the backup,
+delete `data/gnotus.db-wal` and `data/gnotus.db-shm` if they exist,
+copy back the `uploads` directory, and start it again.
+
+The files in `data` are owned by the user Gnotus runs as, so you may need `sudo` to delete them.
+
 ## Management commands
 
 The `gnotus` binary runs the server by default, and has these other commands,
@@ -236,6 +258,7 @@ which you can run in a deployment with `docker compose exec gnotus gnotus <comma
 - `gnotus dump -dir <dir>` (or `-zip <file>`, or `-single-file <file>`) exports the documents as Markdown files,
   optionally with `-revisions`, `-attachments`, or only the `-public` documents.
 - `gnotus index` rebuilds the search index.
+- `gnotus backup` copies the database, even while the server is running (see [Backups](#backups)).
 - `gnotus version` prints the version.
 
 ## Development

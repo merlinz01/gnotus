@@ -7,6 +7,11 @@ and Gnotus follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `gnotus backup` copies the database, even while the server is running.
+  See [Backups](README.md#backups) in the README.
+
 ### Security
 
 - The server refuses to start if `GNOTUS_SESSION_SECRET_KEY` or `GNOTUS_CSRF_SECRET_KEY`
