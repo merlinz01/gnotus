@@ -47,6 +47,8 @@ and Gnotus follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   down more clearly, all smaller than the page title. First- and second-level headings are
   underlined, as on GitHub, and a heading's `#` link only shows when the heading is pointed at,
   or on touch screens.
+- Quotes are a gray bar beside slightly muted text, as on GitHub, instead of a shaded box with a
+  colored bar and a shadow, so they don't look like alerts, and have no empty space inside them.
 
 ### Removed
 
