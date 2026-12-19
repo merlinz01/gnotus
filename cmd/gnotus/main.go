@@ -7,6 +7,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"os"
@@ -31,6 +32,7 @@ Commands:
   serve        Run the web server (the default)
   migrate      Bring the database schema up to date
   create-user  Create a user
+  sample-db    Create a new database with sample users and documents
   dump         Dump the documents to Markdown files
   index        Rebuild the search index
   backup       Copy the database, even while the server is running
@@ -51,6 +53,7 @@ func main() {
 		"serve":       serve,
 		"migrate":     migrate,
 		"create-user": createUser,
+		"sample-db":   sampleDB,
 		"dump":        dumpDocs,
 		"index":       index,
 		"backup":      backupDB,
@@ -253,6 +256,50 @@ func createUser(args []string) error {
 		return fmt.Errorf("creating user: %w", err)
 	}
 	fmt.Println("User created:", user.Username)
+	return nil
+}
+
+func sampleDB(args []string) error {
+	flags := flag.NewFlagSet("sample-db", flag.ExitOnError)
+	pw := flags.String("password", "password", "password of the sample users")
+	_ = flags.Parse(args) // Exits on error
+	if err := server.CheckNewUser("admin", *pw); err != nil {
+		return usageError(err.Error())
+	}
+	settings, err := config.Load()
+	if err != nil {
+		return fmt.Errorf("loading settings: %w", err)
+	}
+	path, err := settings.SQLitePath()
+	if err != nil {
+		return err
+	}
+	if path == ":memory:" {
+		return usageError("set GNOTUS_DB_URL to the path of the new database file")
+	}
+	if _, err := os.Stat(path); err == nil {
+		return usageError(fmt.Sprintf("%s already exists; set GNOTUS_DB_URL to the path of a new file", path))
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	settings, db, err := setup()
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	data, err := server.CreateSampleData(context.Background(), settings, db, *pw)
+	if err != nil {
+		return err
+	}
+	fmt.Println("Created", path, "with these users, whose password is", *pw+":")
+	for _, u := range data.Users {
+		note := ""
+		if !u.IsActive {
+			note = ", deactivated"
+		}
+		fmt.Printf("  %-8s %s%s\n", u.Username, u.Role.Name(), note)
+	}
+	fmt.Println("A private page is shared at", data.ShareLinkURL)
 	return nil
 }
 

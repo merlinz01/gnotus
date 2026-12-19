@@ -24,6 +24,13 @@ The settings are listed in [Configuration](configuration.md).
 ./dev.sh create-user
 ```
 
+To try things out with sample data, create a separate database and run the server with it:
+
+```bash
+GNOTUS_DB_URL=sqlite:./data/sample.db ./dev.sh sample-db
+GNOTUS_DB_URL=sqlite:./data/sample.db ./dev.sh
+```
+
 ## Checks
 
 CI runs these on every push and pull request:

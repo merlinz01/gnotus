@@ -14,6 +14,8 @@ and Gnotus follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   for 25%, 50% or 75% of the content width. The editor has a choice of size for inserted images.
 - Admins can log a user out on all their devices and browsers, as after losing a device,
   with the "Log out" button on the Users page.
+- `gnotus sample-db` creates a new database with fictional sample users, documents, revisions,
+  uploads and a share link, for trying out or testing Gnotus.
 
 ### Changed
 
