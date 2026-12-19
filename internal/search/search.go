@@ -118,15 +118,23 @@ var stopWords = map[string]bool{
 // start of longer words
 const minPrefixLength = 3
 
+// The most words of a query that are searched for, since looking for
+// misspellings of each word reads the whole vocabulary
+const maxQueryWords = 10
+
 // queryWords splits a query into lowercase words like the index's tokenizer,
-// without stop words or repeats.
+// without stop words or repeats, keeping at most maxQueryWords.
 func queryWords(query string) []string {
 	var words []string
-	for _, w := range strings.FieldsFunc(strings.ToLower(query), func(r rune) bool {
+	for w := range strings.FieldsFuncSeq(query, func(r rune) bool {
 		return !unicode.IsLetter(r) && !unicode.IsNumber(r)
 	}) {
+		w = strings.ToLower(w)
 		if !stopWords[w] && !slices.Contains(words, w) {
 			words = append(words, w)
+			if len(words) == maxQueryWords {
+				break
+			}
 		}
 	}
 	return words

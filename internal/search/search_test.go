@@ -114,6 +114,15 @@ func TestSearchQuerySyntax(t *testing.T) {
 	}
 }
 
+func TestSearchIgnoresWordsBeyondLimit(t *testing.T) {
+	db, x := newTestIndex(t)
+	addDoc(t, db, nil, "Words", "words", "<p>one two three four five six seven eight nine ten</p>", true)
+	query := "one two three four five six seven eight nine ten missing"
+	if got := search(t, x, query, false); len(got) != 1 {
+		t.Fatalf("searching for %q: %+v", query, got)
+	}
+}
+
 func TestSearchTypos(t *testing.T) {
 	db, x := newTestIndex(t)
 	addDoc(t, db, nil, "Configuration", "config", "<p>Set the environment variables.</p>", true)

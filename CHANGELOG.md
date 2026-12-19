@@ -32,6 +32,8 @@ and Gnotus follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Changing a user's password logs them out everywhere else, as does deactivating them,
   so reactivating a user doesn't bring back their old logins.
   A user who changes their own password stays logged in where they changed it.
+- Searches only use the first 10 words of the query. Before, a search with many words
+  could keep the server busy for a long time, and anyone could send one.
 
 ## [0.3.0] - 2026-12-19
 
