@@ -5,7 +5,7 @@ on:
     branches:
       - main
     tags:
-      - "v*"
+      - 'v*'
   pull_request:
 
 permissions: {}
@@ -44,7 +44,7 @@ jobs:
       - name: Install golangci-lint
         env:
           # Hashes are listed in the release's checksums file
-          GOLANGCI_LINT_VERSION: "2.16.0"
+          GOLANGCI_LINT_VERSION: '2.16.0'
           GOLANGCI_LINT_SHA256: 9bb2f6f4a1d527a30f4dbf185efcb6435e86578f3bef62eb0a476467ca15e758
         run: |
           name="golangci-lint-${GOLANGCI_LINT_VERSION}-linux-amd64"
@@ -127,6 +127,8 @@ jobs:
           build-args: VERSION=${{ steps.version.outputs.version }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          provenance: mode=max
+          sbom: true
           cache-from: type=registry,ref=merlinz01/gnotus:edge
           cache-to: type=inline
 
