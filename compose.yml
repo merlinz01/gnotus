@@ -50,7 +50,7 @@ services:
         target: /etc/caddy/Caddyfile
     environment:
       - CADDY_EMAIL=${CADDY_EMAIL}
-      - CADDY_DOMAIN=${CADDY_DOMAIN:-"http://localhost"}
+      - CADDY_DOMAIN=${CADDY_DOMAIN:-http://localhost}
 
 configs:
   caddyfile:
