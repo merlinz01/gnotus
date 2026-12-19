@@ -2,7 +2,7 @@ name: gnotus
 
 services:
   gnotus:
-    image: docker.io/merlinz01/gnotus:latest
+    image: docker.io/merlinz01/gnotus:0.1
     restart: unless-stopped
     init: true
     depends_on:

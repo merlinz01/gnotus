@@ -1,0 +1,30 @@
+# Changelog
+
+All notable changes to Gnotus are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and Gnotus follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-19
+
+The first versioned release.
+
+### Changed
+
+- Gnotus was rewritten in Go. It takes over the database of the Python version,
+  from any release, and logged-in users stay logged in.
+  The last Python image is `merlinz01/gnotus:python`.
+- Docker images are now tagged with their version (`0.1.0`, `0.1` and `0`).
+  `latest` is the latest release, and `edge` is the latest build of the main branch.
+- `compose.yml` uses the `0.1` tag, so `docker compose pull` gets fixes but not the next minor version.
+
+### Added
+
+- The server backs up the database before applying migrations to it,
+  to a file like `data/gnotus.db.backup-20260102-150405`.
+- `gnotus version` prints the version, which the server also logs when it starts.
+
+[Unreleased]: https://github.com/merlinz01/gnotus/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/merlinz01/gnotus/releases/tag/v0.1.0

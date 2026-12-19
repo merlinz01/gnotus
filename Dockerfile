@@ -6,7 +6,8 @@ COPY embed.go icon.svg ./
 COPY static ./static
 COPY cmd ./cmd
 COPY internal ./internal
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /gnotus ./cmd/gnotus
+ARG VERSION=dev
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /gnotus ./cmd/gnotus
 
 FROM alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
 COPY --from=build /gnotus /usr/local/bin/gnotus

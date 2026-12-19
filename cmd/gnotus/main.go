@@ -33,6 +33,7 @@ Commands:
   create-user  Create a user
   dump         Dump the documents to Markdown files
   index        Rebuild the search index
+  version      Print the version
 
 Settings are read from GNOTUS_* environment variables. Run
 "gnotus <command> -h" for a command's options.
@@ -50,6 +51,7 @@ func main() {
 		"create-user": createUser,
 		"dump":        dumpDocs,
 		"index":       index,
+		"version":     printVersion,
 	}
 	run, ok := commands[command]
 	if !ok {
@@ -67,6 +69,15 @@ func main() {
 		slog.Error(err.Error())
 		os.Exit(1)
 	}
+}
+
+// version is set at build time with -ldflags "-X main.version=..."
+var version = "dev"
+
+func printVersion(args []string) error {
+	_ = flag.NewFlagSet("version", flag.ExitOnError).Parse(args) // Exits on error
+	fmt.Println("gnotus", version)
+	return nil
 }
 
 type usageError string
@@ -121,7 +132,7 @@ func serve(args []string) error {
 	defer stop()
 	errs := make(chan error, 1)
 	go func() {
-		slog.Info("Listening", "addr", settings.ListenAddr)
+		slog.Info("Listening", "addr", settings.ListenAddr, "version", version)
 		errs <- httpServer.ListenAndServe()
 	}()
 	select {
