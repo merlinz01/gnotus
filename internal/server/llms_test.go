@@ -65,3 +65,97 @@ func TestLLMsTxt(t *testing.T) {
 	anon.get("/llms.txt").expectStatus(http.StatusNotFound)
 	anon.get("/llms-full.txt").expectStatus(http.StatusNotFound)
 }
+
+// enableLLMsTxt turns on llms.txt.
+func (e *testEnv) enableLLMsTxt() {
+	e.t.Helper()
+	if err := e.db.SetSetting(e.t.Context(), "llms_txt", true); err != nil {
+		e.t.Fatal(err)
+	}
+	e.srv.InvalidateCaches()
+}
+
+func TestLLMsTxtSetting(t *testing.T) {
+	env := newTestEnv(t)
+	env.createHome()
+	admin := env.client().loginAs(env.admin())
+	assertContains(t, admin.get("/_settings").Text(), `name="llms_txt" class="toggle toggle-primary">`)
+
+	// Only booleans
+	for _, value := range []any{"yes", 1} {
+		admin.put("/api/config", map[string]any{"llms_txt": value}).expectStatus(http.StatusUnprocessableEntity)
+	}
+
+	// Saving other settings leaves it as it is
+	admin.put("/api/config", map[string]any{"llms_txt": true}).expectStatus(http.StatusOK)
+	data := admin.put("/api/config", map[string]any{"site_name": "Docs"}).expectStatus(http.StatusOK).Object()
+	if data["llms_txt"] != true {
+		t.Errorf("llms_txt %v after saving the site name", data["llms_txt"])
+	}
+	env.client().get("/llms.txt").expectStatus(http.StatusOK)
+}
+
+func TestLLMsTxtOnlyPublic(t *testing.T) {
+	env := newTestEnv(t)
+	home := env.createHome()
+	env.insertDoc(&store.Doc{Title: "Secret", Slug: "secret", ParentID: &home.ID, Markdown: "Secret text"})
+	env.enableLLMsTxt()
+
+	// Even for users who can see private documents
+	admin := env.client().loginAs(env.admin())
+	for _, path := range []string{"/llms.txt", "/llms-full.txt"} {
+		if text := admin.get(path).expectStatus(http.StatusOK).Text(); strings.Contains(text, "Secret") {
+			t.Errorf("%s has a private document for an admin", path)
+		}
+	}
+}
+
+func TestLLMsTxtPrivateHome(t *testing.T) {
+	env := newTestEnv(t)
+	home := env.insertDoc(&store.Doc{Title: "Home", Markdown: "Home text"})
+	env.insertDoc(&store.Doc{Title: "Guide", Slug: "guide", ParentID: &home.ID, Public: true, Markdown: "Guide text"})
+	env.enableLLMsTxt()
+
+	// Nothing public can be reached, so there's only the site name
+	if text := env.client().get("/llms.txt").expectStatus(http.StatusOK).Text(); text != "# Gnotus\n" {
+		t.Errorf("llms.txt %q", text)
+	}
+	full := env.client().get("/llms-full.txt").expectStatus(http.StatusOK).Text()
+	if strings.Contains(full, "Home text") || strings.Contains(full, "Guide text") {
+		t.Errorf("llms-full.txt %q", full)
+	}
+}
+
+func TestLLMsTxtNoHome(t *testing.T) {
+	env := newTestEnv(t)
+	env.enableLLMsTxt()
+	if text := env.client().get("/llms.txt").expectStatus(http.StatusOK).Text(); text != "# Gnotus\n" {
+		t.Errorf("llms.txt %q", text)
+	}
+	env.client().get("/llms-full.txt").expectStatus(http.StatusOK)
+}
+
+func TestLLMsTxtComputedSummary(t *testing.T) {
+	env := newTestEnv(t)
+	home := env.insertDoc(&store.Doc{Title: "Home", Public: true, HTML: "<p>Welcome\nto the docs.</p>"})
+	env.enableLLMsTxt()
+	assertContains(t, env.client().get("/llms.txt").Text(), "\n> Welcome to the docs.\n")
+	// And saves it, like the pages do
+	if summary := env.reloadDoc(home.ID).Summary; summary == nil || *summary != "Welcome to the docs." {
+		t.Errorf("summary %v", summary)
+	}
+}
+
+func TestLLMsTxtCaching(t *testing.T) {
+	env := newTestEnv(t)
+	env.createHome()
+	env.enableLLMsTxt()
+	for _, path := range []string{"/llms.txt", "/llms-full.txt"} {
+		resp := env.client().get(path).expectStatus(http.StatusOK)
+		etag := resp.Header.Get("ETag")
+		if cc := resp.Header.Get("Cache-Control"); cc != "no-cache" || etag == "" {
+			t.Errorf("%s Cache-Control %q, ETag %q", path, cc, etag)
+		}
+		env.client().get(path, withHeader("If-None-Match", etag)).expectStatus(http.StatusNotModified)
+	}
+}
