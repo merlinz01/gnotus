@@ -14,6 +14,12 @@ and Gnotus follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   was missing from `.env`, let anyone forge a login. `compose.yml` now refuses to start
   without `SECRET_KEY`; download the new one, or change `${SECRET_KEY}` in yours
   to `${SECRET_KEY:?Set SECRET_KEY in .env}`.
+- The client address for rate limiting and logging is taken from the last address in the
+  `X-Forwarded-For` header, the one the reverse proxy added, not the first, which the client
+  could set to get around rate limiting. The header is now ignored unless
+  `GNOTUS_TRUST_PROXY_HEADERS=true`, which the new `compose.yml` sets. If you run Gnotus behind
+  a reverse proxy, add that setting to the `gnotus` service's `environment` in your `compose.yml`,
+  or all requests will be rate limited together as coming from the proxy.
 
 ## [0.2.0] - 2026-12-19
 

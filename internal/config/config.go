@@ -33,8 +33,9 @@ type Settings struct {
 	// Address to listen on
 	ListenAddr string `env:"LISTEN_ADDR"`
 
-	// Whether to take the client address from the X-Forwarded-For header,
-	// as when running behind a reverse proxy
+	// Whether to take the client address from the X-Forwarded-For header.
+	// Only set this when running behind a reverse proxy that sets the header,
+	// as clients could otherwise send any address in it.
 	TrustProxyHeaders bool `env:"TRUST_PROXY_HEADERS"`
 
 	// CORS
@@ -86,7 +87,7 @@ func Defaults() *Settings {
 		LogLevel:                "INFO",
 		BaseURL:                 "http://localhost",
 		ListenAddr:              ":8080",
-		TrustProxyHeaders:       true,
+		TrustProxyHeaders:       false,
 		CORSOrigins:             []string{},
 		FrameAncestors:          []string{},
 		SessionSecretKey:        randomKey(),

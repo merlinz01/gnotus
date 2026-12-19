@@ -88,13 +88,18 @@ func (s *Server) logRequests(next http.Handler) http.Handler {
 	})
 }
 
-// clientIP gets the address of the client, from the X-Forwarded-For header
-// if the proxy headers are trusted.
+// clientIP gets the address of the client. If the proxy headers are trusted,
+// it is the last address in the X-Forwarded-For header, which the proxy in
+// front of the server added; the earlier ones came from the client, which can
+// put anything there.
 func (s *Server) clientIP(r *http.Request) string {
 	if s.settings.TrustProxyHeaders {
-		if fwd := r.Header.Get("X-Forwarded-For"); fwd != "" {
-			first, _, _ := strings.Cut(fwd, ",")
-			if ip := strings.TrimSpace(first); ip != "" {
+		if values := r.Header.Values("X-Forwarded-For"); len(values) > 0 {
+			last := values[len(values)-1]
+			if i := strings.LastIndexByte(last, ','); i >= 0 {
+				last = last[i+1:]
+			}
+			if ip := strings.TrimSpace(last); ip != "" {
 				return ip
 			}
 		}
