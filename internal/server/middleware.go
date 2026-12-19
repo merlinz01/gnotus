@@ -11,6 +11,7 @@ import (
 	"math"
 	"net"
 	"net/http"
+	"net/url"
 	"runtime/debug"
 	"slices"
 	"strconv"
@@ -72,7 +73,7 @@ func (s *Server) logRequests(next http.Handler) http.Handler {
 				if v == http.ErrAbortHandler {
 					panic(v)
 				}
-				slog.Error("Panic while handling request", "method", r.Method, "path", r.URL.Path,
+				slog.Error("Panic while handling request", "method", r.Method, "path", logURI(r.URL),
 					"panic", v, "stack", string(debug.Stack()))
 				if !hw.written {
 					http.Error(hw, "Internal Server Error", http.StatusInternalServerError)
@@ -82,7 +83,7 @@ func (s *Server) logRequests(next http.Handler) http.Handler {
 				// Health checks would fill the log
 				return
 			}
-			slog.Info("Request", "client", s.clientIP(r), "method", r.Method, "path", r.URL.RequestURI(),
+			slog.Info("Request", "client", s.clientIP(r), "method", r.Method, "path", logURI(r.URL),
 				"status", hw.status, "size", hw.size, "duration", time.Since(start).Round(time.Microsecond))
 		}()
 		next.ServeHTTP(hw, r)
@@ -90,6 +91,23 @@ func (s *Server) logRequests(next http.Handler) http.Handler {
 			hw.WriteHeader(http.StatusOK)
 		}
 	})
+}
+
+// logURI gets the request URI for logs, without share link tokens,
+// which give anyone who has them access to a document.
+func logURI(u *url.URL) string {
+	const redacted = "REDACTED"
+	logged := *u
+	if rest, ok := strings.CutPrefix(u.Path, "/_share/"); ok && rest != "" {
+		logged.Path, logged.RawPath = "/_share/"+redacted, ""
+	}
+	if query := u.Query(); query.Has("share_token") {
+		for i := range query["share_token"] {
+			query["share_token"][i] = redacted
+		}
+		logged.RawQuery = query.Encode()
+	}
+	return logged.RequestURI()
 }
 
 // clientIP gets the address of the client. If the proxy headers are trusted,

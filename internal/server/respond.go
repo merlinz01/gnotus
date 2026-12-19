@@ -64,7 +64,7 @@ func respondError(w http.ResponseWriter, r *http.Request, err error) {
 		writeError(w, http.StatusUnprocessableEntity, ve.Error())
 		return
 	}
-	slog.Error("Request failed", "method", r.Method, "path", r.URL.Path, "error", err)
+	slog.Error("Request failed", "method", r.Method, "path", logURI(r.URL), "error", err)
 	http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 }
 
