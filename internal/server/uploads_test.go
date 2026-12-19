@@ -109,6 +109,25 @@ func TestCreateUploadMismatchedContentType(t *testing.T) {
 	uploadsExpectDetail(t, resp, "Content type mismatch: expected 'image/png' for file 'newupload.png'")
 }
 
+func TestCreateUploadContentTypeVariants(t *testing.T) {
+	env := newTestEnv(t, func(s *config.Settings) {
+		s.AllowedUploadFilenameExtensions = append(s.AllowedUploadFilenameExtensions, "ico", "md")
+	})
+	c := env.client().loginAs(env.user())
+	for _, tc := range []struct{ filename, sent, stored string }{
+		{"notes.txt", "text/plain; charset=utf-8", "text/plain"},
+		{"photo.png", "IMAGE/PNG", "image/png"},
+		{"favicon.ico", "image/x-icon", "image/vnd.microsoft.icon"},
+		{"readme.md", "application/octet-stream", "text/markdown"},
+	} {
+		resp := c.post("/api/uploads/", uploadsForm(tc.filename, tc.filename, []byte("content"), tc.sent))
+		resp.expectStatus(http.StatusCreated)
+		if ct := resp.Object()["content_type"]; ct != tc.stored {
+			t.Errorf("%s sent as %q: stored %v, want %q", tc.filename, tc.sent, ct, tc.stored)
+		}
+	}
+}
+
 func TestCreateUploadUnknownExtensionIgnoresContentType(t *testing.T) {
 	env := newTestEnv(t, func(s *config.Settings) {
 		s.AllowedUploadFilenameExtensions = append(s.AllowedUploadFilenameExtensions, "unknownext")

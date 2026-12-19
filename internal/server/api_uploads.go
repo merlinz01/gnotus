@@ -76,6 +76,24 @@ var mediaTypes = map[string]string{
 	"zip": "application/zip", "avif": "image/avif",
 }
 
+// Other media types that browsers send for files with these extensions
+var mediaTypeAliases = map[string][]string{
+	"image/vnd.microsoft.icon": {"image/x-icon"},
+	"text/markdown":            {"text/x-markdown"},
+	"text/csv":                 {"application/vnd.ms-excel"},
+	"application/zip":          {"application/x-zip-compressed"},
+	"audio/mpeg":               {"audio/mp3"},
+}
+
+// contentTypeMatches tells whether a client's content type fits the media type
+// guessed from the extension. Parameters like charset are ignored, and
+// application/octet-stream fits anything, as browsers send it for files they
+// don't know.
+func contentTypeMatches(contentType, guessed string) bool {
+	t := mediaType(contentType)
+	return t == guessed || t == "application/octet-stream" || slices.Contains(mediaTypeAliases[guessed], t)
+}
+
 // guessMediaType guesses the media type of a file from its extension.
 func guessMediaType(filename string) string {
 	_, ext, ok := strings.CutLast(filename, ".")
@@ -211,12 +229,14 @@ func (s *Server) uploadFile(w http.ResponseWriter, r *http.Request) error {
 		return errorf(http.StatusBadRequest, "Content type is required")
 	}
 	guessed := guessMediaType(filename)
-	if guessed != "" && guessed != contentType {
+	if guessed != "" && !contentTypeMatches(contentType, guessed) {
 		return errorf(http.StatusBadRequest, "Content type mismatch: expected '%s' for file '%s'", guessed, filename)
 	}
-	if guessed == "" {
-		// The client's type can't be checked, and could be one like text/html
-		// that makes the file a page or script of the site
+	// The client's type isn't stored: when there's no guess it can't be
+	// checked, and could be one like text/html that makes the file a page or
+	// script of the site
+	contentType = guessed
+	if contentType == "" {
 		contentType = "application/octet-stream"
 	}
 	if file.Size > s.settings.MaxUploadSize {

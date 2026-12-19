@@ -35,6 +35,10 @@ and Gnotus follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - If uploading a new site icon fails, the old icon is kept. Before, it was deleted first,
   so the default icon came back.
+- Uploads are accepted when the browser sends a content type with parameters, like
+  `text/plain; charset=utf-8`, another common name for the type, like `image/x-icon`,
+  or `application/octet-stream` for a type it doesn't know. Uploads and the site icon are saved
+  with the type of their extension, rather than the type the browser sent.
 
 ### Security
 

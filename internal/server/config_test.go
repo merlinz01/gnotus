@@ -231,6 +231,19 @@ func TestUploadIconForbiddenForNonAdmin(t *testing.T) {
 		expectStatus(http.StatusForbidden)
 }
 
+func TestUploadIconTypeFromExtension(t *testing.T) {
+	env := newTestEnv(t)
+	c := env.client().loginAs(env.admin())
+	resp := c.post("/api/icon", configIconBody("icon.png", "image/svg+xml", configPNG)).
+		expectStatus(http.StatusCreated)
+	if ct := resp.Object()["content_type"]; ct != "image/png" {
+		t.Fatalf("content type %v", ct)
+	}
+	if ct := c.get("/api/icon").Header.Get("Content-Type"); ct != "image/png" {
+		t.Fatalf("served as %q", ct)
+	}
+}
+
 func TestUploadIconInvalidExtension(t *testing.T) {
 	env := newTestEnv(t)
 	c := env.client().loginAs(env.admin())

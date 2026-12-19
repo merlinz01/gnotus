@@ -121,7 +121,8 @@ func (s *Server) uploadIcon(w http.ResponseWriter, r *http.Request) error {
 		return errorf(http.StatusBadRequest, "File extension '%s' is not allowed. Allowed: %s",
 			extension, strings.Join(s.settings.AllowedIconExtensions, ", "))
 	}
-	contentType := file.Header.Get("Content-Type")
+	// The type comes from the extension, as the client's type isn't checked
+	contentType := guessMediaType(name)
 	if !strings.HasPrefix(contentType, "image/") {
 		return errorf(http.StatusBadRequest, "File must be an image")
 	}
