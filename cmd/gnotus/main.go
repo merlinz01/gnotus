@@ -34,6 +34,7 @@ Commands:
   dump         Dump the documents to Markdown files
   index        Rebuild the search index
   backup       Copy the database, even while the server is running
+  healthcheck  Check that the server is up and can read the database
   version      Print the version
 
 Settings are read from GNOTUS_* environment variables. Run
@@ -53,6 +54,7 @@ func main() {
 		"dump":        dumpDocs,
 		"index":       index,
 		"backup":      backupDB,
+		"healthcheck": healthcheck,
 		"version":     printVersion,
 	}
 	run, ok := commands[command]

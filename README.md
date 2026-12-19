@@ -259,6 +259,8 @@ which you can run in a deployment with `docker compose exec gnotus gnotus <comma
   optionally with `-revisions`, `-attachments`, or only the `-public` documents.
 - `gnotus index` rebuilds the search index.
 - `gnotus backup` copies the database, even while the server is running (see [Backups](#backups)).
+- `gnotus healthcheck` checks that the server is up and can read the database,
+  for the health check in `compose.yml`, whose status `docker compose ps` shows.
 - `gnotus version` prints the version.
 
 ## Development

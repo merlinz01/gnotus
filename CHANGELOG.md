@@ -11,6 +11,9 @@ and Gnotus follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - `gnotus backup` copies the database, even while the server is running.
   See [Backups](README.md#backups) in the README.
+- A health check: the server answers `/_health` if it can read the database, and
+  `compose.yml` checks it with the new `gnotus healthcheck` command, so `docker compose ps`
+  shows whether Gnotus is healthy.
 
 ### Security
 

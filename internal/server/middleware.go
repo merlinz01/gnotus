@@ -78,6 +78,10 @@ func (s *Server) logRequests(next http.Handler) http.Handler {
 					http.Error(hw, "Internal Server Error", http.StatusInternalServerError)
 				}
 			}
+			if r.URL.Path == healthPath && hw.status == http.StatusOK {
+				// Health checks would fill the log
+				return
+			}
 			slog.Info("Request", "client", s.clientIP(r), "method", r.Method, "path", r.URL.RequestURI(),
 				"status", hw.status, "size", hw.size, "duration", time.Since(start).Round(time.Microsecond))
 		}()
