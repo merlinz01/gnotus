@@ -462,7 +462,13 @@ func (s *Server) currentUser(w http.ResponseWriter, r *http.Request) (*store.Use
 		if err != nil && err != store.ErrNotFound {
 			return nil, err
 		}
-		cache.user = user
+		if user != nil && user.IsActive {
+			cache.user = user
+		} else {
+			// The user was deleted or deactivated, so their session ends
+			sess.UserID = 0
+			sess.modified = true
+		}
 	}
 	cache.loaded = true
 	return cache.user, nil

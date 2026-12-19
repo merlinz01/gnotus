@@ -2,6 +2,8 @@ package server
 
 import (
 	"net/http"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -77,5 +79,34 @@ func TestProtectedEndpointUnauthenticated(t *testing.T) {
 	resp := env.client().get("/api/auth/user").expectStatus(http.StatusUnauthorized)
 	if resp.Detail() != "Not authenticated" {
 		t.Fatalf("unexpected detail %v", resp.Detail())
+	}
+}
+
+// Test that deactivating or deleting a user ends their sessions.
+func TestSessionEndsWhenUserDeactivatedOrDeleted(t *testing.T) {
+	env := newTestEnv(t)
+	admin := env.admin()
+	deactivated := env.createUser("deactivated", "", store.RoleAdmin)
+	deleted := env.createUser("deleted", "", store.RoleAdmin)
+	c1 := env.client().loginAs(deactivated)
+	c2 := env.client().loginAs(deleted)
+	c1.get("/_admin").expectStatus(http.StatusOK)
+	c2.get("/_admin").expectStatus(http.StatusOK)
+
+	a := env.client().loginAs(admin)
+	a.put("/api/users/"+strconv.FormatInt(deactivated.ID, 10),
+		map[string]any{"is_active": false}).expectStatus(http.StatusOK)
+	a.delete("/api/users/" + strconv.FormatInt(deleted.ID, 10)).expectStatus(http.StatusNoContent)
+
+	for _, c := range []*testClient{c1, c2} {
+		resp := c.get("/api/auth/user").expectStatus(http.StatusUnauthorized)
+		if !slices.ContainsFunc(resp.Header.Values("Set-Cookie"), func(v string) bool {
+			return strings.HasPrefix(v, testSessionCookie+"=null;")
+		}) {
+			t.Fatalf("session cookie not removed: %q", resp.Header.Values("Set-Cookie"))
+		}
+		if resp := c.get("/_admin"); resp.Request.URL.Path != "/_login" {
+			t.Fatalf("/_admin ended at %s", resp.Request.URL)
+		}
 	}
 }

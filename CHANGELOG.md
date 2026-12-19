@@ -12,6 +12,11 @@ and Gnotus follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The image is no longer also published as `merlinz01/gnotus-backend`, whose last version is 0.3.0.
   If your `compose.yml` uses it, follow [Upgrading older deployments](docs/upgrading.md#upgrading-older-deployments).
 
+### Security
+
+- Deactivating or deleting a user now logs them out. Before, they stayed logged in
+  until their login expired, which is 7 days by default.
+
 ## [0.3.0] - 2026-12-19
 
 This release hardens the Docker image and changes `compose.yml` to match.
