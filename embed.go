@@ -3,9 +3,9 @@ package gnotus
 
 import "embed"
 
-// Static has the stylesheets and scripts, in app/static.
+// Static has the stylesheets and scripts, in the static directory.
 //
-//go:embed app/static
+//go:embed static
 var Static embed.FS
 
 // Icon is the default site icon.

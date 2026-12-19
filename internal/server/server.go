@@ -59,7 +59,7 @@ func New(settings *config.Settings, db *store.DB) (*Server, error) {
 	var err error
 	if settings.DevDir != "" {
 		s.templatesFS = os.DirFS(filepath.Join(settings.DevDir, "internal", "server", "templates"))
-		s.staticFS = os.DirFS(filepath.Join(settings.DevDir, "app", "static"))
+		s.staticFS = os.DirFS(filepath.Join(settings.DevDir, "static"))
 		if s.defaultIcon, err = os.ReadFile(filepath.Join(settings.DevDir, "icon.svg")); err != nil {
 			return nil, err
 		}
@@ -67,7 +67,7 @@ func New(settings *config.Settings, db *store.DB) (*Server, error) {
 		if s.templatesFS, err = fs.Sub(embeddedTemplates, "templates"); err != nil {
 			return nil, err
 		}
-		if s.staticFS, err = fs.Sub(gnotus.Static, "app/static"); err != nil {
+		if s.staticFS, err = fs.Sub(gnotus.Static, "static"); err != nil {
 			return nil, err
 		}
 		s.defaultIcon = gnotus.Icon

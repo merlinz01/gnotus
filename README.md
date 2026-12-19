@@ -308,10 +308,10 @@ The server serves both the API (under `/api`) and the pages:
   starting with ports of the Python version's aerich migrations.
 - `internal/markdown/` renders the documents' Markdown to sanitized HTML.
 - `internal/search/` indexes and searches the documents with Meilisearch.
-- `app/static/app.js` swaps the page partials into the page when navigating,
+- `static/app.js` swaps the page partials into the page when navigating,
   caches them for instant repeat visits, and implements the interactive parts of the pages.
   It is served as-is, without a build step.
-- `app/static/css/` contains the styles, which the server bundles into one stylesheet.
+- `static/css/` contains the styles, which the server bundles into one stylesheet.
 - `compose.yml` defines the services for deployment with Docker Compose.
 
 The static files are built into the binary, along with the templates.
