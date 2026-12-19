@@ -36,6 +36,9 @@ and Gnotus follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   so there's always someone who can manage the users and settings.
 - Usernames can be at most 50 characters long, document titles 255 and the site name 100,
   and titles and the site name can't be empty.
+- Code is easier to read: inline code and code blocks use the text color instead of the
+  secondary color, at a size that matches the text around them, and keys written as `<kbd>`
+  look like keys.
 
 ### Removed
 
