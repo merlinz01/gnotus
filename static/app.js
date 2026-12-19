@@ -1099,6 +1099,7 @@ async function saveSettings(form, submitter) {
       const body = {
         site_name: form.elements.site_name.value,
         custom_css: form.elements.custom_css.value,
+        llms_txt: form.elements.llms_txt.checked,
       }
       for (const key of Object.keys(THEME_PROPERTIES)) body[key] = form.elements[key].value
       const config = await api('/api/config', { method: 'PUT', body })

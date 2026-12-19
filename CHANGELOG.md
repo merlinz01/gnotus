@@ -25,6 +25,9 @@ and Gnotus follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Documents saved before show them once they're saved again.
 - Admins can add custom CSS to every page, on the Settings page. It isn't used on the
   Settings page itself, so CSS that breaks the layout can always be fixed there.
+- Admins can publish an [llms.txt](https://llmstxt.org) on the Settings page. `/llms.txt` lists
+  the public documents with their summaries and links to their Markdown, and `/llms-full.txt`
+  has all of their text in one file.
 - `gnotus sample-db` creates a new database with fictional sample users, documents, revisions,
   uploads and a share link, for trying out or testing Gnotus.
 

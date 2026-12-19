@@ -247,9 +247,19 @@ func ToZip(ctx context.Context, db *store.DB, zipPath string, opts Options) erro
 // ToSingleFile dumps all documents to a single Markdown file in the order of
 // the document tree, for LLMs.
 func ToSingleFile(ctx context.Context, db *store.DB, filePath string, publicOnly bool) error {
+	content, err := SingleFile(ctx, db, publicOnly)
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filePath, []byte(content), 0o644)
+}
+
+// SingleFile gets all documents as a single Markdown file in the order of the
+// document tree, for LLMs.
+func SingleFile(ctx context.Context, db *store.DB, publicOnly bool) (string, error) {
 	siteName := "Gnotus"
 	if _, err := db.GetSetting(ctx, "site_name", &siteName); err != nil {
-		return err
+		return "", err
 	}
 	var b strings.Builder
 	b.WriteString("# ")
@@ -273,7 +283,7 @@ func ToSingleFile(ctx context.Context, db *store.DB, filePath string, publicOnly
 		return nil
 	}
 	if err := writeTree(nil); err != nil {
-		return err
+		return "", err
 	}
-	return os.WriteFile(filePath, []byte(b.String()), 0o644)
+	return b.String(), nil
 }

@@ -145,6 +145,8 @@ func (s *Server) routes() http.Handler {
 	rt.handle(page, pattern("/robots.txt"), s.robotsTxt)
 	rt.handle(page, pattern("/sitemap.xml"), api(s.sitemapXML))
 	rt.handle(page, pattern("/favicon.ico"), api(s.getIcon))
+	rt.handle(page, pattern("/llms.txt"), api(s.llmsTxt))
+	rt.handle(page, pattern("/llms-full.txt"), api(s.llmsFullTxt))
 
 	rt.handle(page, pattern(healthPath), s.health)
 	rt.handle(page, pattern("/_static/{name}"), api(s.staticFile))

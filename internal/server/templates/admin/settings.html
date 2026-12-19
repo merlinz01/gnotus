@@ -90,6 +90,16 @@
             Images and fonts must come from this site or <code>data:</code> URLs.
           </p>
         </fieldset>
+        <fieldset class="fieldset">
+          <label class="label" for="llms-txt-field">
+            <input id="llms-txt-field" type="checkbox" name="llms_txt" class="toggle toggle-primary"{{ if .config.LLMsTxt }} checked{{ end }}>
+            Publish llms.txt
+          </label>
+          <p class="settings-hint">
+            Lists the public documents for LLMs at <a href="/llms.txt" class="link" target="_blank">/llms.txt</a>,
+            with all of their text at <a href="/llms-full.txt" class="link" target="_blank">/llms-full.txt</a>.
+          </p>
+        </fieldset>
         <div class="card-actions settings-actions">
           <button type="submit" class="btn btn-primary">
             <span class="btn-label">Save</span>

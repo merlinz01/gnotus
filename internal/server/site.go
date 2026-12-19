@@ -22,12 +22,15 @@ type siteConfig struct {
 	SiteIconUploadID   *int64 `json:"site_icon_upload_id"`
 	// CSS added to every page after the built-in styles
 	CustomCSS string `json:"custom_css"`
+	// Whether /llms.txt and /llms-full.txt describe the public documents for LLMs
+	LLMsTxt bool `json:"llms_txt"`
 }
 
 // siteConfigKeys are the setting keys of the site configuration.
 var siteConfigKeys = []string{
 	"site_name", "primary_color", "secondary_color", "primary_color_dark",
 	"secondary_color_dark", "site_icon_upload_id", "custom_css",
+	"llms_txt",
 }
 
 // loadSiteConfig gets the site configuration, with defaults for the settings that aren't set.
@@ -51,6 +54,7 @@ func (s *Server) loadSiteConfig(ctx context.Context) (*siteConfig, error) {
 		"secondary_color_dark": &config.SecondaryColorDark,
 		"site_icon_upload_id":  &config.SiteIconUploadID,
 		"custom_css":           &config.CustomCSS,
+		"llms_txt":             &config.LLMsTxt,
 	}
 	for _, key := range siteConfigKeys {
 		if raw, ok := values[key]; ok {

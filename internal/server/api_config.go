@@ -41,6 +41,7 @@ func (s *Server) updateConfig(w http.ResponseWriter, r *http.Request) error {
 		"primary_color_dark":   body.color("primary_color_dark"),
 		"secondary_color_dark": body.color("secondary_color_dark"),
 	}
+	llmsTxt := body.OptBool("llms_txt")
 	if err := p.err(); err != nil {
 		return err
 	}
@@ -52,6 +53,11 @@ func (s *Server) updateConfig(w http.ResponseWriter, r *http.Request) error {
 			if err := s.db.SetSetting(r.Context(), key, *v); err != nil {
 				return err
 			}
+		}
+	}
+	if llmsTxt != nil {
+		if err := s.db.SetSetting(r.Context(), "llms_txt", *llmsTxt); err != nil {
+			return err
 		}
 	}
 	config, err := s.loadSiteConfig(r.Context())
