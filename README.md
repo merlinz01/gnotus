@@ -225,60 +225,36 @@ The `merlinz01/gnotus` image has these tags:
 
 ## Development
 
-### (Recommended) With Docker Compose
-
-If you want to develop Gnotus, the recommended way is to use Docker Compose to set up the development environment.
-Simply run the following command in the root directory of the project:
+You need [Go](https://go.dev/dl/) 1.27.5 or later. Start the server in development mode with:
 
 ```bash
-docker compose -f compose.dev.yml up --build
-# Add the `-d` flag to run in the background
+./dev.sh
 ```
 
-This will start the backend in development mode.
-On startup, the backend applies any pending database migrations.
 The app will be available at `http://localhost:5173`.
+On startup, the server applies any pending database migrations.
+The database and uploads are kept in the `data` directory.
 Changes to the templates, styles and scripts are picked up on the next page load;
-after changing Go code, restart the backend with `docker compose -f compose.dev.yml restart backend`.
-If you want to override settings, you can set them as environment variables in a `.env` file in the project root.
+after changing Go code, stop the server with Ctrl+C and start it again.
 
-To run management commands in the backend service, use:
+`dev.sh` runs any other `gnotus` command with the same settings, for example:
 
 ```bash
-docker compose -f compose.dev.yml exec backend go run ./cmd/gnotus <command>
+./dev.sh create-user
 ```
 
-### Without Docker Compose
+It sets development settings, like `GNOTUS_DEV_DIR=.` to serve the templates, styles and scripts
+from the project directory, and `GNOTUS_SESSION_HTTPS_ONLY=false` for local HTTP.
+To override them, set them as environment variables, like `GNOTUS_LOG_LEVEL=INFO ./dev.sh`.
+See `internal/config/config.go` for the available settings.
 
-1. **Install Go**
+Run the tests, the linter and the vulnerability check with:
 
-   Gnotus needs [Go](https://go.dev/dl/) 1.27.5 or later.
-
-1. **Configure environment**
-
-   Settings are read from environment variables prefixed with `GNOTUS_`,
-   which you can put in a `.env` file in the project root.
-   See `internal/config/config.go` for the available options.
-   For local development over HTTP, set `GNOTUS_SESSION_HTTPS_ONLY=false` and `GNOTUS_SESSION_COOKIE=session`,
-   and set `GNOTUS_DEV_DIR=.` to serve the templates, styles and scripts from the project directory,
-   picking up changes without rebuilding.
-
-1. **Run the server**
-
-   ```bash
-   go run ./cmd/gnotus serve -addr :8000
-   ```
-
-   The app will be available at `http://localhost:8000`.
-   Create a user with `go run ./cmd/gnotus create-user`.
-
-1. **Run the tests, the linter and the vulnerability check**
-
-   ```bash
-   go test ./...
-   golangci-lint run ./...
-   go tool -modfile=tools/go.mod govulncheck ./...
-   ```
+```bash
+go test ./...
+golangci-lint run ./...
+go tool -modfile=tools/go.mod govulncheck ./...
+```
 
 ### Management commands
 
@@ -308,6 +284,7 @@ The server serves both the API (under `/api`) and the pages:
   It is served as-is, without a build step.
 - `static/css/` contains the styles, which the server bundles into one stylesheet.
 - `compose.yml` defines the services for deployment with Docker Compose.
+- `dev.sh` runs the server with development settings.
 
 The static files are built into the binary, along with the templates.
 
