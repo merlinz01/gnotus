@@ -11,7 +11,8 @@ runs:
         # listed at https://go.dev/dl/
         GO_VERSION: "1.27.5"
         GO_SHA256: 174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91
-      run: |
+      # Only a fixed directory under RUNNER_TEMP is added to GITHUB_PATH
+      run: | # zizmor: ignore[github-env]
         archive="$RUNNER_TEMP/go.tar.gz"
         curl -fsSL -o "$archive" "https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz"
         echo "$GO_SHA256  $archive" | sha256sum --check --strict
