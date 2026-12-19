@@ -205,7 +205,8 @@ func (c *testClient) loginAs(u *store.User) *testClient {
 		c.deleteCookie(testSessionCookie)
 		return c
 	}
-	data := base64.StdEncoding.EncodeToString(fmt.Appendf(nil, `{"user_id": %d}`, u.ID))
+	data := base64.StdEncoding.EncodeToString(
+		fmt.Appendf(nil, `{"user_id": %d, "session_version": %d}`, u.ID, u.SessionVersion))
 	c.setCookie(testSessionCookie, c.env.srv.sessionSigner.SignTimestamped(data, time.Now()))
 	return c
 }

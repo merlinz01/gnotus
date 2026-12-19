@@ -16,6 +16,9 @@ and Gnotus follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Deactivating or deleting a user now logs them out. Before, they stayed logged in
   until their login expired, which is 7 days by default.
+- Changing a user's password logs them out everywhere else, as does deactivating them,
+  so reactivating a user doesn't bring back their old logins.
+  A user who changes their own password stays logged in where they changed it.
 
 ## [0.3.0] - 2026-12-19
 

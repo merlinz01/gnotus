@@ -1,11 +1,14 @@
 package server
 
 import (
+	"encoding/base64"
+	"fmt"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/merlinz01/gnotus/internal/store"
 )
@@ -109,4 +112,65 @@ func TestSessionEndsWhenUserDeactivatedOrDeleted(t *testing.T) {
 			t.Fatalf("/_admin ended at %s", resp.Request.URL)
 		}
 	}
+}
+
+// Test that changing a password ends the user's other sessions,
+// but not the one that changed it.
+func TestChangingPasswordEndsOtherSessions(t *testing.T) {
+	env := newTestEnv(t)
+	user := env.createUser("user", "old_password", store.RoleUser)
+	this := env.client().loginAs(user)
+	other := env.client().loginAs(user)
+	this.post("/api/users/"+strconv.FormatInt(user.ID, 10)+"/change-password", map[string]any{
+		"old_password": "old_password", "new_password": "new_password",
+	}).expectStatus(http.StatusNoContent)
+	this.get("/api/auth/user").expectStatus(http.StatusOK)
+	other.get("/api/auth/user").expectStatus(http.StatusUnauthorized)
+
+	// Logging in again works
+	other.post("/api/auth/login", map[string]any{"username": "user", "password": "new_password"}).
+		expectStatus(http.StatusOK)
+	other.get("/api/auth/user").expectStatus(http.StatusOK)
+}
+
+// Test that an admin resetting a user's password ends the user's sessions,
+// but not the admin's.
+func TestPasswordResetEndsSessions(t *testing.T) {
+	env := newTestEnv(t)
+	admin := env.admin()
+	user := env.user()
+	a := env.client().loginAs(admin)
+	u := env.client().loginAs(user)
+	a.post("/api/users/"+strconv.FormatInt(user.ID, 10)+"/change-password", map[string]any{
+		"old_password": "", "new_password": "new_password",
+	}).expectStatus(http.StatusNoContent)
+	u.get("/api/auth/user").expectStatus(http.StatusUnauthorized)
+	a.get("/api/auth/user").expectStatus(http.StatusOK)
+}
+
+// Test that reactivating a user doesn't bring back the sessions they had.
+func TestReactivatingDoesNotRestoreSessions(t *testing.T) {
+	env := newTestEnv(t)
+	a := env.client().loginAs(env.admin())
+	user := env.user()
+	u := env.client().loginAs(user)
+	path := "/api/users/" + strconv.FormatInt(user.ID, 10)
+	a.put(path, map[string]any{"is_active": false}).expectStatus(http.StatusOK)
+	a.put(path, map[string]any{"is_active": true}).expectStatus(http.StatusOK)
+	u.get("/api/auth/user").expectStatus(http.StatusUnauthorized)
+}
+
+// Test that sessions from before session versions, without one, keep working
+// until the user's sessions are ended.
+func TestSessionWithoutVersion(t *testing.T) {
+	env := newTestEnv(t)
+	user := env.user()
+	c := env.client()
+	data := base64.StdEncoding.EncodeToString(fmt.Appendf(nil, `{"user_id": %d}`, user.ID))
+	c.setCookie(testSessionCookie, env.srv.sessionSigner.SignTimestamped(data, time.Now()))
+	c.get("/api/auth/user").expectStatus(http.StatusOK)
+	if err := env.db.EndSessions(t.Context(), user); err != nil {
+		t.Fatal(err)
+	}
+	c.get("/api/auth/user").expectStatus(http.StatusUnauthorized)
 }

@@ -98,6 +98,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) error {
 	}
 	sess := getSession(r)
 	sess.UserID = user.ID
+	sess.Version = user.SessionVersion
 	sess.modified = true
 	slog.Info("User logged in", "user", user.Username)
 	// Get a new CSRF token for the session
@@ -121,6 +122,7 @@ func (s *Server) logout(w http.ResponseWriter, r *http.Request) error {
 	sess := getSession(r)
 	slog.Info("User logged out", "user_id", sess.UserID)
 	sess.UserID = 0
+	sess.Version = 0
 	sess.modified = true
 	s.deleteCSRFCookie(w.Header())
 	w.WriteHeader(http.StatusNoContent)
@@ -213,14 +215,22 @@ func (s *Server) updateUser(w http.ResponseWriter, r *http.Request) error {
 		}
 		user.Role = *role
 	}
+	deactivated := false
 	if isActive != nil {
 		if !current.IsAdmin() {
 			return errorf(http.StatusForbidden, "Only admins can change user active status")
 		}
+		deactivated = user.IsActive && !*isActive
 		user.IsActive = *isActive
 	}
 	if err := s.db.SaveUser(r.Context(), user); err != nil {
 		return err
+	}
+	if deactivated {
+		// So that reactivating the user doesn't bring back their old sessions
+		if err := s.db.EndSessions(r.Context(), user); err != nil {
+			return err
+		}
 	}
 	slog.Info("User updated", "user", user.Username, "by", current.Username)
 	writeJSON(w, http.StatusOK, newUserResponse(user))
@@ -254,8 +264,15 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) error {
 	if !adminReset && !s.checkPassword(r, user, oldPassword) {
 		return errorf(http.StatusBadRequest, "Old password is incorrect")
 	}
-	if err := s.db.SetPasswordHash(r.Context(), user, password.Hash(newPassword)); err != nil {
+	// Changing the password logs the user out everywhere,
+	// except in this session if it's their own
+	if err := s.db.ChangePassword(r.Context(), user, password.Hash(newPassword)); err != nil {
 		return err
+	}
+	if user.ID == current.ID {
+		sess := getSession(r)
+		sess.Version = user.SessionVersion
+		sess.modified = true
 	}
 	slog.Info("Password changed", "user", user.Username, "by", current.Username)
 	w.WriteHeader(http.StatusNoContent)

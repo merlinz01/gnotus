@@ -342,6 +342,9 @@ func (s *Server) csrf(next http.Handler) http.Handler {
 // session is the data kept in the signed session cookie.
 type session struct {
 	UserID int64
+	// The user's session version when they logged in; the session ends when
+	// it's increased. Sessions from before it was added have 0.
+	Version int64
 	// Whether the session was changed and must be saved
 	modified bool
 }
@@ -368,6 +371,9 @@ func (s *Server) sessions(next http.Handler) http.Handler {
 						if id, ok := values["user_id"].(float64); ok {
 							sess.UserID = int64(id)
 						}
+						if v, ok := values["session_version"].(float64); ok {
+							sess.Version = int64(v)
+						}
 					}
 				}
 			}
@@ -382,7 +388,7 @@ func (s *Server) sessions(next http.Handler) http.Handler {
 			}
 			if sess.UserID != 0 {
 				data := base64.StdEncoding.EncodeToString(
-					fmt.Appendf(nil, `{"user_id": %d}`, sess.UserID))
+					fmt.Appendf(nil, `{"user_id": %d, "session_version": %d}`, sess.UserID, sess.Version))
 				h.Add("Set-Cookie", fmt.Sprintf("%s=%s; path=/; Max-Age=%d; %s",
 					s.settings.SessionCookie, s.sessionSigner.SignTimestamped(data, time.Now()),
 					s.settings.SessionMaxAge, flags))
@@ -462,10 +468,11 @@ func (s *Server) currentUser(w http.ResponseWriter, r *http.Request) (*store.Use
 		if err != nil && err != store.ErrNotFound {
 			return nil, err
 		}
-		if user != nil && user.IsActive {
+		if user != nil && user.IsActive && user.SessionVersion == sess.Version {
 			cache.user = user
 		} else {
-			// The user was deleted or deactivated, so their session ends
+			// The user was deleted or deactivated, or their sessions were
+			// ended, as by changing their password, so this one ends
 			sess.UserID = 0
 			sess.modified = true
 		}

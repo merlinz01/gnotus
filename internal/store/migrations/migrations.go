@@ -45,6 +45,7 @@ var All = []Migration{
 	{Version: 18, Name: "doc_subtitles", Aerich: "18_20261017202047_doc_subtitles.py", Up: execSQL(m18SQL)},
 	{Version: 19, Name: "drop_aerich", Up: execSQL(m19SQL)},
 	{Version: 20, Name: "search", Up: m20},
+	{Version: 21, Name: "session_version", Up: execSQL(m21SQL)},
 }
 
 // Timestamps are stored as text like "2025-06-14 22:50:45.397159+00:00".

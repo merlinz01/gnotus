@@ -96,6 +96,7 @@ table users
   column password_hash VARCHAR(1024) NOT NULL
   column role SMALLINT NOT NULL DEFAULT 1
   column is_active INT NOT NULL DEFAULT 1
+  column session_version INTEGER NOT NULL DEFAULT 0
   unique index (automatic) (username) origin=u partial=0
 trigger docs_search_delete on docs
 CREATE TRIGGER "docs_search_delete" AFTER DELETE ON "docs" BEGIN

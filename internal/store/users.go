@@ -6,11 +6,12 @@ import (
 	"errors"
 )
 
-const userColumns = `"id", "username", "password_hash", "role", "is_active", "created_at", "updated_at"`
+const userColumns = `"id", "username", "password_hash", "role", "is_active", "session_version",
+"created_at", "updated_at"`
 
 func scanUser(row interface{ Scan(...any) error }) (*User, error) {
 	var u User
-	err := row.Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Role, &u.IsActive,
+	err := row.Scan(&u.ID, &u.Username, &u.PasswordHash, &u.Role, &u.IsActive, &u.SessionVersion,
 		scanTime(&u.CreatedAt), scanTime(&u.UpdatedAt))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrNotFound
@@ -62,10 +63,35 @@ func (db *DB) SaveUser(ctx context.Context, u *User) error {
 	return err
 }
 
-// SetPasswordHash saves the user's password hash.
+// SetPasswordHash saves the user's password hash, as when rehashing the same
+// password with new parameters. To change the password, use ChangePassword.
 func (db *DB) SetPasswordHash(ctx context.Context, u *User, hash string) error {
 	u.PasswordHash = hash
 	_, err := db.ExecContext(ctx, `UPDATE "users" SET "password_hash" = ? WHERE "id" = ?`, hash, u.ID)
+	return err
+}
+
+// ChangePassword saves the user's new password hash and ends their sessions.
+func (db *DB) ChangePassword(ctx context.Context, u *User, hash string) error {
+	err := db.QueryRowContext(ctx, `UPDATE "users" SET "password_hash" = ?,
+"session_version" = "session_version" + 1 WHERE "id" = ? RETURNING "session_version"`,
+		hash, u.ID).Scan(&u.SessionVersion)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	} else if err != nil {
+		return err
+	}
+	u.PasswordHash = hash
+	return nil
+}
+
+// EndSessions ends the user's sessions.
+func (db *DB) EndSessions(ctx context.Context, u *User) error {
+	err := db.QueryRowContext(ctx, `UPDATE "users" SET "session_version" = "session_version" + 1
+WHERE "id" = ? RETURNING "session_version"`, u.ID).Scan(&u.SessionVersion)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrNotFound
+	}
 	return err
 }
 

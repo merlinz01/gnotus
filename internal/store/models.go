@@ -48,8 +48,10 @@ type User struct {
 	PasswordHash string
 	Role         Role
 	IsActive     bool
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	// SessionVersion is increased to end the user's sessions
+	SessionVersion int64
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
 }
 
 func (u *User) CanEdit() bool { return u != nil && u.Role.CanEdit() }
