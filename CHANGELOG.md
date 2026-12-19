@@ -34,6 +34,11 @@ and Gnotus follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   A user who changes their own password stays logged in where they changed it.
 - Searches only use the first 10 words of the query. Before, a search with many words
   could keep the server busy for a long time, and anyone could send one.
+- Uploads are only shown in the browser if they're images, video, audio, PDFs or plain text;
+  other files are always downloaded, and served without their type. Uploads with an extension
+  whose type isn't known are saved as `application/octet-stream`, rather than with the type the
+  browser sent. Before, if other extensions were allowed, an editor could upload a file
+  that ran as a page or script of the site.
 
 ## [0.3.0] - 2026-12-19
 

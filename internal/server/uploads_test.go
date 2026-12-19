@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/merlinz01/gnotus/internal/config"
 	"github.com/merlinz01/gnotus/internal/store"
 )
 
@@ -106,6 +107,60 @@ func TestCreateUploadMismatchedContentType(t *testing.T) {
 		uploadsForm("newupload.png", "newupload.png", []byte("fake file content"), "text/plain"))
 	resp.expectStatus(http.StatusBadRequest)
 	uploadsExpectDetail(t, resp, "Content type mismatch: expected 'image/png' for file 'newupload.png'")
+}
+
+func TestCreateUploadUnknownExtensionIgnoresContentType(t *testing.T) {
+	env := newTestEnv(t, func(s *config.Settings) {
+		s.AllowedUploadFilenameExtensions = append(s.AllowedUploadFilenameExtensions, "unknownext")
+	})
+	resp := env.client().loginAs(env.user()).post("/api/uploads/",
+		uploadsForm("page.unknownext", "page.unknownext", []byte("<script>alert(1)</script>"), "text/html"))
+	resp.expectStatus(http.StatusCreated)
+	if ct := resp.Object()["content_type"]; ct != "application/octet-stream" {
+		t.Fatalf("content type %v", ct)
+	}
+}
+
+// uploadsServe adds a public upload with the content type and downloads it.
+func uploadsServe(t *testing.T, filename, contentType, query string) *testResponse {
+	t.Helper()
+	env := newTestEnv(t)
+	if err := os.MkdirAll(env.settings.UploadsDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(env.settings.UploadsDir, filename), []byte("content"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	upload := uploadsCreate(env, &store.Upload{Filename: filename, ContentType: contentType,
+		Size: 7, Public: true, StoragePath: filename})
+	return env.client().get(fmt.Sprintf("/api/uploads/%d/download%s", upload.ID, query)).expectStatus(http.StatusOK)
+}
+
+func TestDownloadUploadInline(t *testing.T) {
+	for _, tc := range []struct{ filename, contentType, wantType, wantDisposition string }{
+		{"a.png", "image/png", "image/png", "inline"},
+		{"a.svg", "image/svg+xml", "image/svg+xml", "inline"},
+		{"a.pdf", "application/pdf", "application/pdf", "inline"},
+		{"a.txt", "text/plain", "text/plain; charset=utf-8", "inline"},
+		// Types that could run scripts in the site are only downloaded
+		{"a.html", "text/html", "application/octet-stream", "attachment"},
+		{"a.js", "text/javascript", "application/octet-stream", "attachment"},
+		{"a.xml", "application/xml", "application/octet-stream", "attachment"},
+	} {
+		t.Run(tc.filename, func(t *testing.T) {
+			resp := uploadsServe(t, tc.filename, tc.contentType, "?download=false")
+			if ct := resp.Header.Get("Content-Type"); ct != tc.wantType {
+				t.Fatalf("content type %q", ct)
+			}
+			if cd := resp.Header.Get("Content-Disposition"); cd != tc.wantDisposition+`; filename="`+tc.filename+`"` {
+				t.Fatalf("content disposition %q", cd)
+			}
+			sandboxed := strings.HasSuffix(resp.Header.Get("Content-Security-Policy"), " sandbox;")
+			if sandboxed != (tc.contentType != "application/pdf") {
+				t.Fatalf("CSP %q", resp.Header.Get("Content-Security-Policy"))
+			}
+		})
+	}
 }
 
 func TestCreateUploadExceedsMaxSize(t *testing.T) {

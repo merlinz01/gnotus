@@ -209,8 +209,14 @@ func (s *Server) uploadFile(w http.ResponseWriter, r *http.Request) error {
 	if contentType == "" {
 		return errorf(http.StatusBadRequest, "Content type is required")
 	}
-	if guessed := guessMediaType(filename); guessed != "" && guessed != contentType {
+	guessed := guessMediaType(filename)
+	if guessed != "" && guessed != contentType {
 		return errorf(http.StatusBadRequest, "Content type mismatch: expected '%s' for file '%s'", guessed, filename)
+	}
+	if guessed == "" {
+		// The client's type can't be checked, and could be one like text/html
+		// that makes the file a page or script of the site
+		contentType = "application/octet-stream"
 	}
 	if file.Size > s.settings.MaxUploadSize {
 		return s.fileTooLarge()
@@ -437,7 +443,19 @@ func (s *Server) serveFile(w http.ResponseWriter, r *http.Request, path, content
 		return err
 	}
 	h := w.Header()
+	if !isInlineSafe(contentType) {
+		// Other types, like HTML or JavaScript, could run as part of the site
+		contentType = "application/octet-stream"
+		if disposition == "inline" {
+			disposition = "attachment"
+		}
+	}
 	h.Set("Content-Type", mediaTypeWithCharset(contentType))
+	// Keeps files like SVG images from running scripts when opened.
+	// Chrome won't show PDFs with it.
+	if mediaType(contentType) != "application/pdf" {
+		h.Set("Content-Security-Policy", contentSecurityPolicy("'none'")+" sandbox;")
+	}
 	if disposition != "" {
 		if quoted := quote(filename); quoted != filename {
 			h.Set("Content-Disposition", fmt.Sprintf("%s; filename*=utf-8''%s", disposition, quoted))
@@ -448,6 +466,24 @@ func (s *Server) serveFile(w http.ResponseWriter, r *http.Request, path, content
 	h.Set("ETag", fmt.Sprintf(`"%x-%x"`, info.ModTime().UnixNano(), info.Size()))
 	http.ServeContent(w, r, "", info.ModTime(), f)
 	return nil
+}
+
+// mediaType gets the lowercase media type of a content type, without parameters.
+func mediaType(contentType string) string {
+	t, _, _ := strings.Cut(contentType, ";")
+	return strings.ToLower(strings.TrimSpace(t))
+}
+
+// isInlineSafe reports whether files of the content type can be served as
+// that type, and shown in the browser, without being able to run scripts in the site.
+func isInlineSafe(contentType string) bool {
+	t := mediaType(contentType)
+	for _, prefix := range []string{"image/", "video/", "audio/"} {
+		if strings.HasPrefix(t, prefix) {
+			return true
+		}
+	}
+	return t == "application/pdf" || t == "text/plain"
 }
 
 // mediaTypeWithCharset adds the charset to text media types, like Starlette.
