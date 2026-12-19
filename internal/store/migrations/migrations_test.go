@@ -68,6 +68,9 @@ func appliedNames(t *testing.T, db *sql.DB) []string {
 		}
 		names = append(names, name)
 	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
 	return names
 }
 
@@ -142,6 +145,9 @@ func TestOldPythonDatabase(t *testing.T) {
 		}
 		r[3] = parent.String
 		got = append(got, r)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
 	}
 	want := [][4]string{
 		{"/a", "a", `[{"title":"Hi","hash":"section-hi"}]`, "/"},

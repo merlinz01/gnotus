@@ -42,8 +42,9 @@ func Opcodes(a, b []string) []Opcode {
 }
 
 // longestMatch finds the longest matching block in a[alo:ahi] and b[blo:bhi],
-// the earliest in a and then in b if there are several.
-func longestMatch(a, b []string, b2j map[string][]int, alo, ahi, blo, bhi int) match {
+// the earliest in a and then in b if there are several. b2j maps each string
+// in b to its indexes.
+func longestMatch(a []string, b2j map[string][]int, alo, ahi, blo, bhi int) match {
 	besti, bestj, bestsize := alo, blo, 0
 	j2len := map[int]int{}
 	for i := alo; i < ahi; i++ {
@@ -73,7 +74,7 @@ func matchingBlocks(a, b []string, b2j map[string][]int) []match {
 	for len(queue) > 0 {
 		s := queue[len(queue)-1]
 		queue = queue[:len(queue)-1]
-		m := longestMatch(a, b, b2j, s.alo, s.ahi, s.blo, s.bhi)
+		m := longestMatch(a, b2j, s.alo, s.ahi, s.blo, s.bhi)
 		if m.size == 0 {
 			continue
 		}

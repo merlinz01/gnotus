@@ -252,7 +252,9 @@ func ToSingleFile(ctx context.Context, db *store.DB, filePath string, publicOnly
 		return err
 	}
 	var b strings.Builder
-	b.WriteString("# " + siteName + "\n\n")
+	b.WriteString("# ")
+	b.WriteString(siteName)
+	b.WriteString("\n\n")
 	var writeTree func(parentID *int64) error
 	writeTree = func(parentID *int64) error {
 		docs, err := db.ChildDocs(ctx, parentID, publicOnly)
@@ -261,8 +263,7 @@ func ToSingleFile(ctx context.Context, db *store.DB, filePath string, publicOnly
 		}
 		for _, d := range docs {
 			b.WriteString(strings.Repeat("=", 80))
-			b.WriteString("\n<!-- path: " + d.URLPath + " -->\n\n")
-			b.WriteString("# " + d.Title + "\n\n")
+			fmt.Fprintf(&b, "\n<!-- path: %s -->\n\n# %s\n\n", d.URLPath, d.Title)
 			b.WriteString(d.Markdown)
 			b.WriteString("\n\n")
 			if err := writeTree(&d.ID); err != nil {

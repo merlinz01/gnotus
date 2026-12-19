@@ -29,7 +29,7 @@ func TestRenderMatchesPython(t *testing.T) {
 	}
 	for _, c := range cases {
 		html, subtitles := Render(c.Markdown)
-		if normalizeHTML(t, html) != normalizeHTML(t, c.HTML) {
+		if normalizeHTML(html) != normalizeHTML(c.HTML) {
 			t.Errorf("Render(%q):\n got: %s\nwant: %s", c.Markdown, html, c.HTML)
 		}
 		if c.Subtitles == nil {
@@ -48,7 +48,7 @@ var spaceBetweenTags = regexp.MustCompile(`>\s+<`)
 
 // normalizeHTML reserializes HTML with sorted attributes and collapsed
 // whitespace, so that equivalent HTML compares equal.
-func normalizeHTML(t *testing.T, s string) string {
+func normalizeHTML(s string) string {
 	nodes := parseFragment([]byte(s))
 	for _, n := range nodes {
 		walk(n, func(n *html.Node) {

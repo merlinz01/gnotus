@@ -367,7 +367,7 @@ func (s *Server) sessions(next http.Handler) http.Handler {
 			}
 			if sess.UserID != 0 {
 				data := base64.StdEncoding.EncodeToString(
-					[]byte(fmt.Sprintf(`{"user_id": %d}`, sess.UserID)))
+					fmt.Appendf(nil, `{"user_id": %d}`, sess.UserID))
 				h.Add("Set-Cookie", fmt.Sprintf("%s=%s; path=/; Max-Age=%d; %s",
 					s.settings.SessionCookie, s.sessionSigner.SignTimestamped(data, time.Now()),
 					s.settings.SessionMaxAge, flags))

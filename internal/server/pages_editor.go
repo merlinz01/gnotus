@@ -2,6 +2,7 @@ package server
 
 import (
 	"encoding/xml"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -128,14 +129,17 @@ func (s *Server) docMarkdown(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	var b strings.Builder
-	b.WriteString("# " + doc.Title + "\n")
+	b.WriteString("# ")
+	b.WriteString(doc.Title)
+	b.WriteString("\n")
 	if len(children) > 0 {
 		b.WriteString("\n")
 		for _, child := range children {
-			b.WriteString("- [" + child.Title + "](" + child.URLPath + ")\n")
+			fmt.Fprintf(&b, "- [%s](%s)\n", child.Title, child.URLPath)
 		}
 	}
-	b.WriteString("\n" + doc.Markdown)
+	b.WriteString("\n")
+	b.WriteString(doc.Markdown)
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.Write([]byte(b.String()))
 	return nil

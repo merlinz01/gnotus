@@ -178,12 +178,16 @@ func renderOutline(home *docNode) *renderedOutline {
 		b.Reset()
 	}
 	link := func(node *docNode, leaf bool) {
-		b.WriteString(`<a href="` + html.EscapeString(node.URLPath) + `" class="sidebar-link`)
+		b.WriteString(`<a href="`)
+		b.WriteString(html.EscapeString(node.URLPath))
+		b.WriteString(`" class="sidebar-link`)
 		if leaf {
 			b.WriteString(" sidebar-link-leaf")
 		}
 		slot(o.activeSlots, node.URLPath)
-		b.WriteString(`"><span>` + html.EscapeString(node.Title) + "</span></a>")
+		b.WriteString(`"><span>`)
+		b.WriteString(html.EscapeString(node.Title))
+		b.WriteString("</span></a>")
 	}
 	toggle, _ := icon("chevron-right", "sidebar-toggle-icon")
 	var visit func(node *docNode)
@@ -192,8 +196,9 @@ func renderOutline(home *docNode) *renderedOutline {
 		if len(node.Children) > 0 {
 			b.WriteString(`<details class="sidebar-node"`)
 			slot(o.openSlots, node.URLPath)
-			b.WriteString(">\n" + `<summary class="sidebar-item"><span class="sidebar-toggle" title="Toggle children">` +
-				string(toggle) + "</span>")
+			b.WriteString(">\n" + `<summary class="sidebar-item"><span class="sidebar-toggle" title="Toggle children">`)
+			b.WriteString(string(toggle))
+			b.WriteString("</span>")
 			link(node, false)
 			b.WriteString("</summary>\n" + `<ul class="menu sidebar-children">` + "\n")
 			for _, child := range node.Children {
