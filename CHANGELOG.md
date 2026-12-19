@@ -43,6 +43,7 @@ and Gnotus follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Tables in documents saved before show the alignment once the document is saved again.
 - List items that start with a code block, quote or table show it as a block, lined up with
   the bullet. Before, it was squeezed onto the bullet's line, and quotes came apart.
+- Nested lists follow on from their item without a gap above and below them.
 - If uploading a new site icon fails, the old icon is kept. Before, it was deleted first,
   so the default icon came back.
 - Uploads are accepted when the browser sends a content type with parameters, like
