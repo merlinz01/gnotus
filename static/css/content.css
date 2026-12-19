@@ -366,6 +366,55 @@ SOFTWARE. */
   border-radius: var(--border-radius);
 }
 
+/* Alerts, made from quotes starting with [!NOTE] and the like, as on GitHub */
+.gnotus-content .markdown-alert {
+  --alert-color: var(--color-info);
+  margin: 1rem 0;
+  padding: 0.5rem 1rem;
+  border-left: 4px solid var(--alert-color);
+  border-radius: var(--border-radius);
+  background-color: color-mix(in oklab, var(--alert-color) 8%, transparent);
+}
+
+.gnotus-content .markdown-alert-tip {
+  --alert-color: var(--color-success);
+}
+
+.gnotus-content .markdown-alert-important {
+  --alert-color: oklch(68% 0.19 300);
+}
+
+.gnotus-content .markdown-alert-warning {
+  --alert-color: var(--color-warning);
+}
+
+.gnotus-content .markdown-alert-caution {
+  --alert-color: var(--color-error);
+}
+
+.gnotus-content .markdown-alert > :first-child {
+  margin-top: 0;
+}
+
+.gnotus-content .markdown-alert > :last-child {
+  margin-bottom: 0;
+}
+
+.gnotus-content .markdown-alert-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.25rem;
+  font-weight: bold;
+  color: color-mix(in oklab, var(--alert-color) 70%, var(--color-base-content));
+}
+
+.gnotus-content .markdown-alert-title svg {
+  flex-shrink: 0;
+  width: 1.1em;
+  height: 1.1em;
+}
+
 /* Scrollbars */
 .gnotus-content * {
   scrollbar-width: thin;

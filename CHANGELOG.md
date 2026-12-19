@@ -20,6 +20,9 @@ and Gnotus follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Task lists, like `- [ ] To do` and `- [x] Done`, show checkboxes in place of the bullets,
   as on GitHub. The checkboxes can't be ticked on the page; edit the document to change them.
   Documents saved before show them once they're saved again.
+- Alerts, as on GitHub: a quote whose first line is `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`,
+  `[!WARNING]` or `[!CAUTION]` is shown as a colored box with that title and an icon.
+  Documents saved before show them once they're saved again.
 - `gnotus sample-db` creates a new database with fictional sample users, documents, revisions,
   uploads and a share link, for trying out or testing Gnotus.
 

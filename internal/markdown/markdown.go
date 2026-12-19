@@ -219,6 +219,11 @@ func Render(source string) (string, []Subtitle) {
 		panic(err)
 	}
 	nodes := parseFragment(policy.SanitizeBytes(buf.Bytes()))
+	for i, n := range nodes {
+		if alert := makeAlert(n); alert != nil {
+			nodes[i] = alert
+		}
+	}
 	subtitles := []Subtitle{}
 	hashes := map[string]bool{}
 	var inputs []*html.Node
@@ -368,13 +373,15 @@ func walk(n *html.Node, fn func(*html.Node)) {
 	}
 }
 
-// collectText gets the text in the node, optionally leaving out heading anchors.
+// collectText gets the text in the node, optionally leaving out heading
+// anchors and alert titles.
 func collectText(n *html.Node, texts *[]string, skipAnchors bool) {
 	switch n.Type {
 	case html.TextNode:
 		*texts = append(*texts, n.Data)
 	case html.ElementNode, html.DocumentNode:
-		if skipAnchors && n.DataAtom == atom.A && hasClass(n, "heading-anchor") {
+		if skipAnchors && (n.DataAtom == atom.A && hasClass(n, "heading-anchor") ||
+			hasClass(n, "markdown-alert-title")) {
 			return
 		}
 		for c := n.FirstChild; c != nil; c = c.NextSibling {
