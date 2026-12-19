@@ -123,15 +123,21 @@ func contentSecurityPolicy(frameAncestors string) string {
 
 // SecurityHeaders are added to every response.
 var SecurityHeaders = map[string]string{
-	// Only allow HTTPS for one year and allow preloading into browsers' HSTS lists.
-	"Strict-Transport-Security":         "max-age=31536000; preload",
-	"Content-Security-Policy":           contentSecurityPolicy("'none'"),
-	"Referrer-Policy":                   "no-referrer-when-downgrade",
+	// Only allow HTTPS for one year. Preloading would need includeSubDomains,
+	// which could break other sites on the same domain.
+	"Strict-Transport-Security": "max-age=31536000",
+	"Content-Security-Policy":   contentSecurityPolicy("'none'"),
+	// Other sites get only the origin, not the path or a share link's token
+	"Referrer-Policy": "strict-origin-when-cross-origin",
+	// Pages opened from other sites can't reach this window, and the reverse
+	"Cross-Origin-Opener-Policy":        "same-origin",
 	"X-Content-Type-Options":            "nosniff",
 	"X-Frame-Options":                   "DENY",
 	"X-Permitted-Cross-Domain-Policies": "none",
 	"X-Download-Options":                "noopen",
-	"X-Xss-Protection":                  "1; mode=block",
+	// Turn off old browsers' XSS filters, which could be used to break pages;
+	// the CSP protects against XSS instead
+	"X-Xss-Protection": "0",
 }
 
 // isEmbeddable reports whether the request is for a page that may be

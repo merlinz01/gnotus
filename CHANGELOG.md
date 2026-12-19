@@ -28,6 +28,10 @@ and Gnotus follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   The files in `data` other than Caddy's are then owned by uid 10001 on the host.
   `compose.yml` also makes the container's filesystem read-only apart from `/data` and `/tmp`,
   drops the capabilities the server doesn't need, and stops it gaining privileges.
+- Other sites are sent only the site's origin as the referrer, not the page's path,
+  and pages opened from other sites can't reach Gnotus's window. The `X-XSS-Protection` header
+  turns off old browsers' XSS filters, and the HSTS header no longer asks for preloading,
+  which browsers' preload lists don't accept without `includeSubDomains`.
 
 ## [0.2.0] - 2026-12-19
 
