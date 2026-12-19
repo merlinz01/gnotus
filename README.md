@@ -176,7 +176,8 @@ The recommended way to install Gnotus is with Docker Compose.
 
 > [!NOTE]
 > The published compose.yml now uses the official Caddy container image,
-> a new Gnotus container name, and different service names.
+> the `merlinz01/gnotus` image in place of `merlinz01/gnotus-backend`, and different service names.
+> `merlinz01/gnotus-backend` is no longer published, and its last version is 0.3.0.
 > Previous deployments must be updated to continue receiving security updates and bug fixes.
 > To upgrade, run the following commands in the root directory of your Gnotus deployment:
 >

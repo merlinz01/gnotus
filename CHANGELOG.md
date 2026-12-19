@@ -7,6 +7,11 @@ and Gnotus follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Removed
+
+- The image is no longer also published as `merlinz01/gnotus-backend`, whose last version is 0.3.0.
+  If your `compose.yml` uses it, follow the note in the README's [Upgrading](README.md#upgrading) section.
+
 ## [0.3.0] - 2026-12-19
 
 This release hardens the Docker image and changes `compose.yml` to match.
