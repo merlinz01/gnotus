@@ -192,6 +192,9 @@ docker compose up -d
 ```
 
 This will pull the latest images and restart the services with the new versions.
+See the [changelog](CHANGELOG.md) or the [releases](https://github.com/merlinz01/gnotus/releases)
+for what changed in each version, and run `docker compose exec gnotus gnotus version`
+to see which version you are running.
 The server applies any pending database migrations when it starts.
 Before it changes the database, it copies it next to the original,
 to a file like `data/gnotus.db.backup-20260102-150405` (the time is in UTC).
@@ -209,6 +212,18 @@ Backups are kept until you delete them.
 > image in `compose.yml` to `docker.io/merlinz01/gnotus:python`, the last Python release.
 > Uploaded files aren't part of the backup, but the upgrade doesn't change them.
 > You may also want to back up the whole `data` directory yourself before upgrading.
+
+### Versions
+
+Gnotus follows [Semantic Versioning](https://semver.org).
+The `merlinz01/gnotus` image has these tags:
+
+- `0`, `0.1` or `0.1.2`: the latest release with that major version, minor version, or exactly that version.
+  While Gnotus is at 0.x, a new minor version may need you to do something when you upgrade,
+  so `compose.yml` uses the minor version, like `0.1`, and upgrading gets only fixes.
+  To move to a new minor version, check the [changelog](CHANGELOG.md) and change the tag in `compose.yml`.
+- `latest`: the latest release.
+- `edge`: the latest build of the main branch, which may not be ready for use.
 
 ## Development
 
@@ -296,6 +311,7 @@ The `gnotus` binary runs the server by default, and has these other commands:
 - `gnotus dump -dir <dir>` (or `-zip <file>`, or `-single-file <file>`) exports the documents as Markdown files,
   optionally with `-revisions`, `-attachments`, or only the `-public` documents.
 - `gnotus index` rebuilds the search index.
+- `gnotus version` prints the version.
 
 ### Project layout
 
@@ -317,6 +333,23 @@ The server serves both the API (under `/api`) and the pages:
 The static files are built into the binary, along with the templates.
 
 The JavaScript and CSS are formatted with [Prettier](https://prettier.io) using the configuration in `.prettierrc.json`.
+
+### Releasing
+
+1. Move the entries under `## [Unreleased]` in `CHANGELOG.md` to a new `## [X.Y.Z] - YYYY-MM-DD` section,
+   and update the links at the bottom.
+   For a new minor version, also update the image tag in `compose.yml`.
+2. Commit the changelog to main, then tag and push the release:
+
+   ```bash
+   git tag -a vX.Y.Z -m vX.Y.Z
+   git push origin vX.Y.Z
+   ```
+
+The build workflow then checks that the changelog has the version,
+publishes the image as `X.Y.Z`, `X.Y`, `X` and `latest`,
+and creates a GitHub release with the changelog's section as its notes.
+A prerelease tag like `vX.Y.Z-rc.1` is published only as `X.Y.Z-rc.1`.
 
 ## License
 

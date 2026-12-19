@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - main
+    tags:
+      - "v*"
   pull_request:
 
 permissions: {}
@@ -21,6 +23,16 @@ jobs:
 
       - name: Set up Go
         uses: ./.github/actions/setup-go
+
+      - name: Check the changelog has the release
+        if: github.ref_type == 'tag'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          if ! awk -v heading="## [${TAG#v}]" 'index($0, heading) == 1 { found = 1 } END { exit !found }' CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no section for ${TAG#v}"
+            exit 1
+          fi
 
       - name: Run Go tests
         run: |
@@ -54,14 +66,14 @@ jobs:
         with:
           context: .
           push: false
-          cache-from: type=registry,ref=merlinz01/gnotus:latest
+          cache-from: type=registry,ref=merlinz01/gnotus:edge
 
   # Only this job can use the Docker Hub credentials: the docker environment
-  # only allows the main branch to deploy to it
+  # only allows the main branch and v* tags to deploy to it
   publish:
     name: Publish image
     needs: test
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     environment: docker
     steps:
@@ -70,6 +82,33 @@ jobs:
         with:
           fetch-depth: 1
           persist-credentials: false
+
+      # main is published as edge, and a vX.Y.Z tag as X.Y.Z, X.Y, X and latest
+      - name: Work out the image tags
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: |
+            merlinz01/gnotus
+            merlinz01/gnotus-backend
+          tags: |
+            type=edge,branch=main
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{major}}
+
+      - name: Work out the version
+        id: version
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          if [ "$REF_TYPE" = tag ]; then
+            echo "version=${REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          else
+            echo "version=edge-${SHA:0:7}" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@d7f5e7f509e45cec5c76c4d5afdd7de93d0b3df5 # v4.1.0
@@ -85,6 +124,39 @@ jobs:
         with:
           context: .
           push: true
-          tags: merlinz01/gnotus:latest,merlinz01/gnotus-backend:latest
-          cache-from: type=registry,ref=merlinz01/gnotus:latest
+          build-args: VERSION=${{ steps.version.outputs.version }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=registry,ref=merlinz01/gnotus:edge
           cache-to: type=inline
+
+  release:
+    name: Create GitHub release
+    needs: publish
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Create the release from the changelog
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          # The changelog's section for this version, without its heading
+          awk -v heading="## [$version]" '
+            /^## \[/ { if (found) exit; found = index($0, heading) == 1; next }
+            /^\[[^]]*\]: / { exit }
+            found
+          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          prerelease=()
+          if [[ "$version" == *-* ]]; then prerelease=(--prerelease); fi
+          gh release create "$TAG" --verify-tag --title "$TAG" \
+            --notes-file "$RUNNER_TEMP/notes.md" "${prerelease[@]}"
