@@ -78,7 +78,7 @@ func TestNewDatabase(t *testing.T) {
 	db := openDB(t)
 	ctx := context.Background()
 	for range 2 {
-		if err := Run(ctx, db); err != nil {
+		if err := Run(ctx, db, ""); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -103,7 +103,7 @@ func TestNewDatabase(t *testing.T) {
 // up to the version, recording its migrations in the aerich table.
 func pythonDatabase(t *testing.T, db *sql.DB, version int) {
 	t.Helper()
-	if err := run(context.Background(), db, upTo(version)); err != nil {
+	if err := run(context.Background(), db, upTo(version), ""); err != nil {
 		t.Fatal(err)
 	}
 	exec(t, db, `DROP TABLE "gnotus_migrations"`)
@@ -124,7 +124,7 @@ func TestOldPythonDatabase(t *testing.T) {
 		VALUES ('A', 'a', 1, '{"subtitles": [{"title": "Hi", "hash": "section-hi"}]}', '', '')`)
 	exec(t, db, `INSERT INTO "docs" ("title", "urlpath", "public", "metadata", "markdown", "html", "parent_id")
 		VALUES ('B', 'a/b', 0, '{}', '', '', 1)`)
-	if err := Run(ctx, db); err != nil {
+	if err := Run(ctx, db, ""); err != nil {
 		t.Fatal(err)
 	}
 	if names := appliedNames(t, db); len(names) != len(All) {
@@ -169,7 +169,7 @@ func TestCurrentPythonDatabase(t *testing.T) {
 	db := openDB(t)
 	pythonDatabase(t, db, 18)
 	// Applying the migrations again would fail
-	if err := Run(context.Background(), db); err != nil {
+	if err := Run(context.Background(), db, ""); err != nil {
 		t.Fatal(err)
 	}
 	if names := appliedNames(t, db); len(names) != len(All) {
@@ -181,5 +181,42 @@ func TestCurrentPythonDatabase(t *testing.T) {
 	}
 	if docs != 1 || hasTable(t, db, "aerich") {
 		t.Fatalf("%d docs, aerich table kept: %v", docs, hasTable(t, db, "aerich"))
+	}
+}
+
+// An existing database is copied before it's migrated, as it was.
+func TestBackup(t *testing.T) {
+	db := openDB(t)
+	ctx := context.Background()
+	pythonDatabase(t, db, 10)
+	dir := t.TempDir()
+	backupPath := filepath.Join(dir, "backup.db")
+	if err := Run(ctx, db, backupPath); err != nil {
+		t.Fatal(err)
+	}
+	backup, err := sql.Open("sqlite", "file:"+backupPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer backup.Close()
+	var slugColumns int
+	if err := backup.QueryRow(`SELECT COUNT(*) FROM pragma_table_info('docs') WHERE name = 'slug'`).
+		Scan(&slugColumns); err != nil {
+		t.Fatal(err)
+	}
+	if !hasTable(t, backup, "aerich") || hasTable(t, backup, "gnotus_migrations") || slugColumns != 0 {
+		t.Fatal("the backup isn't the database before migrating")
+	}
+
+	// Nothing is copied when there's nothing to migrate
+	if err := Run(ctx, db, filepath.Join(dir, "unchanged.db")); err != nil {
+		t.Fatal(err)
+	}
+	// or for a new database
+	if err := Run(ctx, openDB(t), filepath.Join(dir, "new.db")); err != nil {
+		t.Fatal(err)
+	}
+	if entries, _ := os.ReadDir(dir); len(entries) != 1 {
+		t.Fatalf("unexpected backups %v", entries)
 	}
 }

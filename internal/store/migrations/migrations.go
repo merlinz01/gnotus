@@ -58,12 +58,32 @@ func execSQL(query string) func(ctx context.Context, tx *sql.Tx) error {
 	}
 }
 
-// Run applies the migrations that haven't been applied yet.
-func Run(ctx context.Context, db *sql.DB) error {
-	return run(ctx, db, All)
+// Run applies the migrations that haven't been applied yet. If there are
+// any to apply to an existing database and backupPath isn't empty, it first
+// copies the database to backupPath.
+func Run(ctx context.Context, db *sql.DB, backupPath string) error {
+	return run(ctx, db, All, backupPath)
 }
 
-func run(ctx context.Context, db *sql.DB, migrations []Migration) error {
+func run(ctx context.Context, db *sql.DB, migrations []Migration, backupPath string) error {
+	applied, err := appliedVersions(ctx, db)
+	if err != nil {
+		return err
+	}
+	var pending []Migration
+	for _, m := range migrations {
+		if !applied[m.Version] {
+			pending = append(pending, m)
+		}
+	}
+	if len(pending) == 0 {
+		return nil
+	}
+	if backupPath != "" {
+		if err := backup(ctx, db, backupPath); err != nil {
+			return fmt.Errorf("backing up the database to %s before migrating it: %w", backupPath, err)
+		}
+	}
 	if _, err := db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS "gnotus_migrations" (
     "version" INTEGER PRIMARY KEY NOT NULL,
     "name" VARCHAR(255) NOT NULL,
@@ -71,18 +91,11 @@ func run(ctx context.Context, db *sql.DB, migrations []Migration) error {
 )`); err != nil {
 		return fmt.Errorf("creating migrations table: %w", err)
 	}
-	applied, err := appliedVersions(ctx, db)
-	if err != nil {
-		return err
-	}
 	appliedByPython, err := aerichVersions(ctx, db)
 	if err != nil {
 		return err
 	}
-	for _, m := range migrations {
-		if applied[m.Version] {
-			continue
-		}
+	for _, m := range pending {
 		skip := m.Aerich != "" && appliedByPython[m.Version]
 		if err := apply(ctx, db, m, skip); err != nil {
 			return fmt.Errorf("applying migration %d (%s): %w", m.Version, m.Name, err)
@@ -96,13 +109,34 @@ func run(ctx context.Context, db *sql.DB, migrations []Migration) error {
 	return nil
 }
 
+// backup copies the database to the path, unless it's a new database.
+func backup(ctx context.Context, db *sql.DB, path string) error {
+	var tables int
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM sqlite_master
+		WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`).Scan(&tables); err != nil {
+		return err
+	}
+	if tables == 0 {
+		return nil
+	}
+	// Makes a consistent copy, and fails if the file exists
+	if _, err := db.ExecContext(ctx, `VACUUM INTO ?`, path); err != nil {
+		return err
+	}
+	slog.Info("Backed up the database before migrating it", "path", path)
+	return nil
+}
+
 func appliedVersions(ctx context.Context, db *sql.DB) (map[int]bool, error) {
+	applied := map[int]bool{}
+	if exists, err := tableExists(ctx, db, "gnotus_migrations"); err != nil || !exists {
+		return applied, err
+	}
 	rows, err := db.QueryContext(ctx, `SELECT "version" FROM "gnotus_migrations"`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	applied := map[int]bool{}
 	for rows.Next() {
 		var v int
 		if err := rows.Scan(&v); err != nil {
@@ -117,10 +151,7 @@ func appliedVersions(ctx context.Context, db *sql.DB) (map[int]bool, error) {
 // recorded in the aerich table, which start its migrations' names.
 func aerichVersions(ctx context.Context, db *sql.DB) (map[int]bool, error) {
 	applied := map[int]bool{}
-	var exists int
-	if err := db.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'aerich'`,
-	).Scan(&exists); err != nil || exists == 0 {
+	if exists, err := tableExists(ctx, db, "aerich"); err != nil || !exists {
 		return applied, err
 	}
 	rows, err := db.QueryContext(ctx, `SELECT "version" FROM "aerich" WHERE "app" = 'gnotus'`)
@@ -139,6 +170,13 @@ func aerichVersions(ctx context.Context, db *sql.DB) (map[int]bool, error) {
 		}
 	}
 	return applied, rows.Err()
+}
+
+func tableExists(ctx context.Context, db *sql.DB, name string) (bool, error) {
+	var n int
+	err := db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?`, name).Scan(&n)
+	return n > 0, err
 }
 
 // apply applies the migration, or only records it if skip is set.

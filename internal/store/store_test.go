@@ -174,3 +174,21 @@ func TestOpenPathWithURICharacters(t *testing.T) {
 		t.Fatalf("database not created at %s: %v", path, err)
 	}
 }
+
+func TestMigrateBacksUpNextToDatabase(t *testing.T) {
+	db, path := openTestDB(t)
+	ctx := context.Background()
+	if err := db.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`DELETE FROM "gnotus_migrations" WHERE "version" = 19`); err != nil {
+		t.Fatal(err)
+	}
+	db.Now = func() time.Time { return time.Date(2026, 1, 2, 15, 4, 5, 0, time.UTC) }
+	if err := db.Migrate(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(path + ".backup-20260102-150405"); err != nil {
+		t.Fatal(err)
+	}
+}

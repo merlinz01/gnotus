@@ -193,12 +193,20 @@ docker compose up -d
 
 This will pull the latest images and restart the services with the new versions.
 The server applies any pending database migrations when it starts.
+Before it changes the database, it copies it next to the original,
+to a file like `data/gnotus.db.backup-20260102-150405` (the time is in UTC).
+To go back to the previous version, stop Gnotus, replace `data/gnotus.db` with the backup,
+and start the previous image.
+Backups are kept until you delete them.
 
 > [!NOTE]
 > Gnotus was rewritten in Go. The Go version takes over the database of the Python version,
 > from any release, and logged-in users stay logged in. Its first migrations are ports of
 > the Python version's, and it skips the ones the Python version recorded in its `aerich` table.
-> It then removes that table, so the Python version can't be run on the database afterwards.
+> It then removes that table, so the Python version can't be run on the database afterwards,
+> only on the backup made before the upgrade.
+> Uploaded files aren't part of the backup, but the upgrade doesn't change them.
+> You may also want to back up the whole `data` directory yourself before upgrading.
 
 ## Development
 

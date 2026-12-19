@@ -18,7 +18,7 @@ var update = flag.Bool("update", false, "update testdata/schema.txt")
 // the test with -update and review the changes to the file.
 func TestSchema(t *testing.T) {
 	db := openDB(t)
-	if err := Run(context.Background(), db); err != nil {
+	if err := Run(context.Background(), db, ""); err != nil {
 		t.Fatal(err)
 	}
 	got := describeSchema(t, db)
@@ -41,7 +41,7 @@ func TestSchema(t *testing.T) {
 		t.Run(fmt.Sprintf("python_%d", m.Version), func(t *testing.T) {
 			db := openDB(t)
 			pythonDatabase(t, db, m.Version)
-			if err := Run(context.Background(), db); err != nil {
+			if err := Run(context.Background(), db, ""); err != nil {
 				t.Fatal(err)
 			}
 			if got := describeSchema(t, db); got != string(want) {

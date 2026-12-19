@@ -21,6 +21,8 @@ type DB struct {
 	*sql.DB
 	// Now gets the current time; tests may replace it.
 	Now func() time.Time
+	// path is the database file, or empty for an in-memory database.
+	path string
 }
 
 // Open opens the SQLite database at the path, or an in-memory database for ":memory:".
@@ -47,7 +49,10 @@ func Open(path string) (*DB, error) {
 		db.Close()
 		return nil, fmt.Errorf("opening database %s: %w", path, err)
 	}
-	return &DB{DB: db, Now: time.Now}, nil
+	if memory {
+		path = ""
+	}
+	return &DB{DB: db, Now: time.Now, path: path}, nil
 }
 
 // now gets the current time in UTC, with the microsecond precision stored.
