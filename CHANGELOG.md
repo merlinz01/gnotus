@@ -39,6 +39,8 @@ and Gnotus follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `text/plain; charset=utf-8`, another common name for the type, like `image/x-icon`,
   or `application/octet-stream` for a type it doesn't know. Uploads and the site icon are saved
   with the type of their extension, rather than the type the browser sent.
+- `gnotus create-user` checks the username and password like the API does: the username must be
+  3–50 characters long and not taken, and the password at least 8 characters long.
 
 ### Security
 

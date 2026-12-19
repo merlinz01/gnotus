@@ -16,6 +16,15 @@ const (
 	passwordMinLength = 8
 )
 
+// CheckNewUser checks a new user's username and password with the same rules
+// as the API, for creating users outside it.
+func CheckNewUser(username, password string) error {
+	p := &params{}
+	p.checkLength("username", username, usernameMinLength, usernameMaxLength)
+	p.checkLength("password", password, passwordMinLength, 0)
+	return p.err()
+}
+
 type userResponse struct {
 	ID        int64      `json:"id"`
 	Username  string     `json:"username"`

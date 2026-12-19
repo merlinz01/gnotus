@@ -3,6 +3,7 @@ package server
 import (
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/merlinz01/gnotus/internal/password"
@@ -360,4 +361,18 @@ func TestChangeUserPasswordInvalidOldPassword(t *testing.T) {
 		"new_password": "newpassword123",
 	}).expectStatus(http.StatusBadRequest)
 	usersExpectDetail(t, resp, "Old password is incorrect")
+}
+
+func TestCheckNewUser(t *testing.T) {
+	for _, tc := range []struct{ username, password, want string }{
+		{"alice", "password1", ""},
+		{"al", "password1", "username: must be at least 3 characters long"},
+		{strings.Repeat("a", 51), "password1", "username: must be at most 50 characters long"},
+		{"alice", "short", "password: must be at least 8 characters long"},
+	} {
+		err := CheckNewUser(tc.username, tc.password)
+		if got := fmt.Sprint(err); (err == nil) != (tc.want == "") || (err != nil && got != tc.want) {
+			t.Errorf("CheckNewUser(%q, %q) = %v, want %q", tc.username, tc.password, err, tc.want)
+		}
+	}
 }

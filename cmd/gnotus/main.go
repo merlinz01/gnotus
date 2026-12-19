@@ -231,11 +231,19 @@ func createUser(args []string) error {
 	if *username == "" || *pw == "" {
 		return usageError("the username and password are required")
 	}
+	if err := server.CheckNewUser(*username, *pw); err != nil {
+		return usageError(err.Error())
+	}
 	_, db, err := setup()
 	if err != nil {
 		return err
 	}
 	defer db.Close()
+	if taken, err := db.UsernameTaken(context.Background(), *username, 0); err != nil {
+		return err
+	} else if taken {
+		return usageError("the username already exists")
+	}
 	role := store.RoleUser
 	if *admin {
 		role = store.RoleAdmin
