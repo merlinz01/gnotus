@@ -1,6 +1,6 @@
 # Upgrading Gnotus
 
-Within a minor version, like 0.3, upgrade with:
+Within a minor version, like 0.4, upgrade with:
 
 ```bash
 docker compose pull
@@ -22,8 +22,8 @@ To go back to the previous version, [restore](backups.md#restoring-a-backup) tha
 Gnotus follows [Semantic Versioning](https://semver.org).
 The `merlinz01/gnotus` image has these tags:
 
-- `0.3.0`: exactly that version.
-- `0.3`: the latest release of that minor version, which `compose.yml` uses.
+- `0.4.0`: exactly that version.
+- `0.4`: the latest release of that minor version, which `compose.yml` uses.
 - `0`: the latest release of that major version.
 - `latest`: the latest release.
 - `edge`: the latest build of the main branch, which may not be ready for use.

@@ -7,6 +7,20 @@ and Gnotus follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-19
+
+To upgrade, change the image tag in your `compose.yml` to `0.4`, then run these commands
+in your deployment's directory:
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+Programs that use the API may need changes: JSON bodies must be sent with
+`Content-Type: application/json`, values must have the right JSON type,
+and validation errors have a new format (see Changed and Security below).
+
 ### Added
 
 - Images can be sized by ending their alt text with `|` and a width in pixels,
@@ -200,7 +214,8 @@ The first versioned release.
   to a file like `data/gnotus.db.backup-20260102-150405`.
 - `gnotus version` prints the version, which the server also logs when it starts.
 
-[Unreleased]: https://github.com/merlinz01/gnotus/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/merlinz01/gnotus/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/merlinz01/gnotus/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/merlinz01/gnotus/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/merlinz01/gnotus/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/merlinz01/gnotus/releases/tag/v0.1.0
