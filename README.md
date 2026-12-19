@@ -1,6 +1,6 @@
-# Gnotus
+<div align="center">
 
-![logo](/icon.svg)
+# ![logo](/icon.svg) Gnotus
 
 Gnotus is an open-source, permissively licensed, and self-hosted knowledge-base software
 for both public and internal documentation.
@@ -18,6 +18,8 @@ for both public and internal documentation.
 ![Docker Pulls](https://img.shields.io/docker/pulls/merlinz01/gnotus)
 ![GitHub Stars](https://img.shields.io/github/stars/merlinz01/gnotus?style=flat)
 ![GitHub Forks](https://img.shields.io/github/forks/merlinz01/gnotus?style=flat)
+
+</div>
 
 ## Features
 
