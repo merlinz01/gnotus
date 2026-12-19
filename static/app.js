@@ -3,8 +3,8 @@
  *
  * Navigation between pages fetches a partial rendering of the target page
  * (?_partial=1) and swaps its metadata and main content into the current page.
- * Partials are cached in localStorage and shown instantly on later visits,
- * then revalidated with their ETag in the background.
+ * Partials are cached in localStorage, or sessionStorage for logged-in users,
+ * and shown instantly on later visits, then revalidated with their ETag in the background.
  */
 
 import { localizeDates } from './dates.js'
@@ -115,17 +115,25 @@ function showError(container, error) {
 
 /* Page cache */
 
+/**
+ * The storage for cached pages. Logged-in users' pages may be private, so
+ * they're only kept until the browser is closed, rather than left on the device.
+ */
+function pageStorage() {
+  return userId ? sessionStorage : localStorage
+}
+
 function cacheKey(path) {
   return `${storagePrefix}page:${path}`
 }
 
 function readCache(path) {
   try {
-    const entry = JSON.parse(localStorage.getItem(cacheKey(path)))
+    const entry = JSON.parse(pageStorage().getItem(cacheKey(path)))
     if (entry && Date.now() - entry.timestamp < CACHE_MAX_AGE) {
       return entry
     }
-    localStorage.removeItem(cacheKey(path))
+    pageStorage().removeItem(cacheKey(path))
   } catch {
     // Storage is unavailable or the entry is corrupt
   }
@@ -138,12 +146,12 @@ function writeCache(path, html, etag) {
   if (!etag || html.includes('<meta name="gnotus-cache" content="no"')) return
   const value = JSON.stringify({ html, etag, timestamp: Date.now() })
   try {
-    localStorage.setItem(cacheKey(path), value)
+    pageStorage().setItem(cacheKey(path), value)
   } catch {
     // Most likely the storage quota is exceeded
-    pruneCache()
     try {
-      localStorage.setItem(cacheKey(path), value)
+      pruneCache()
+      pageStorage().setItem(cacheKey(path), value)
     } catch {
       // Give up; the page just won't be cached
     }
@@ -156,7 +164,7 @@ function touchCache(path, entry) {
 
 function evictCache(path) {
   try {
-    localStorage.removeItem(cacheKey(path))
+    pageStorage().removeItem(cacheKey(path))
   } catch {
     // Storage is unavailable
   }
@@ -164,12 +172,13 @@ function evictCache(path) {
 
 /** Remove the oldest cached pages. */
 function pruneCache() {
+  const storage = pageStorage()
   const entries = []
-  for (let i = 0; i < localStorage.length; i++) {
-    const key = localStorage.key(i)
+  for (let i = 0; i < storage.length; i++) {
+    const key = storage.key(i)
     if (key.includes('page:')) {
       try {
-        entries.push([key, JSON.parse(localStorage.getItem(key)).timestamp || 0])
+        entries.push([key, JSON.parse(storage.getItem(key)).timestamp || 0])
       } catch {
         entries.push([key, 0])
       }
@@ -178,25 +187,34 @@ function pruneCache() {
   entries.sort((a, b) => a[1] - b[1])
   const count = Math.ceil(entries.length * CACHE_PRUNE_FRACTION)
   for (const [key] of entries.slice(0, count)) {
-    localStorage.removeItem(key)
+    storage.removeItem(key)
   }
 }
 
 // Data stored by the old React frontend
 const LEGACY_KEY = /^(app_config|sidebar_open|(user:\d+:)?(doc:|outline))/
 
-/** Remove cached data belonging to anyone other than the current user. */
+/** Remove the keys of the storage that the function picks. */
+function removeKeys(storage, pick) {
+  const keys = []
+  for (let i = 0; i < storage.length; i++) {
+    const key = storage.key(i)
+    if (pick(key)) keys.push(key)
+  }
+  keys.forEach((key) => storage.removeItem(key))
+}
+
+/**
+ * Remove cached data belonging to anyone other than the current user, and
+ * logged-in users' pages cached in localStorage by earlier versions.
+ */
 function purgeOtherUsers() {
   try {
-    const keys = []
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i)
-      const otherUser = key.startsWith('user:') && (!userId || !key.startsWith(storagePrefix))
-      if (otherUser || LEGACY_KEY.test(key)) {
-        keys.push(key)
-      }
-    }
-    keys.forEach((key) => localStorage.removeItem(key))
+    removeKeys(localStorage, (key) => key.startsWith('user:') || LEGACY_KEY.test(key))
+    removeKeys(
+      sessionStorage,
+      (key) => key.startsWith('user:') && (!userId || !key.startsWith(storagePrefix))
+    )
   } catch {
     // Storage is unavailable
   }

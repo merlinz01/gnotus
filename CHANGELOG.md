@@ -57,6 +57,9 @@ and Gnotus follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Requests must be sent within 30 seconds and answered within a minute, except uploads and
   downloads of files, which have 10 minutes. Before, a client that sent a request very slowly
   could keep its connection open for as long as it liked.
+- Pages viewed while logged in are only cached by the browser until it's closed.
+  Before, they were kept for up to a day, even after closing the browser without logging out,
+  so private documents could be left on a shared computer.
 
 ## [0.3.0] - 2026-12-19
 
