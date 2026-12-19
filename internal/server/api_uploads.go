@@ -102,6 +102,7 @@ func (s *Server) fileTooLarge() error {
 // parseMultipart parses a multipart or URL-encoded form of at most maxSize
 // bytes. The caller must remove the temporary files with removeFormFiles.
 func parseMultipart(w http.ResponseWriter, r *http.Request, maxSize int64, tooLarge error) error {
+	extendDeadlines(w)
 	r.Body = http.MaxBytesReader(w, r.Body, maxSize)
 	err := r.ParseMultipartForm(1 << 20)
 	if errors.Is(err, http.ErrNotMultipart) {
@@ -430,6 +431,7 @@ func (s *Server) downloadUpload(w http.ResponseWriter, r *http.Request) error {
 // serveFile sends a file, supporting conditional and range requests.
 // The disposition and filename are optional.
 func (s *Server) serveFile(w http.ResponseWriter, r *http.Request, path, contentType, disposition, filename string) error {
+	extendDeadlines(w)
 	f, err := os.Open(path)
 	if os.IsNotExist(err) {
 		slog.Error("Uploaded file is missing", "path", path)
@@ -466,6 +468,25 @@ func (s *Server) serveFile(w http.ResponseWriter, r *http.Request, path, content
 	h.Set("ETag", fmt.Sprintf(`"%x-%x"`, info.ModTime().UnixNano(), info.Size()))
 	http.ServeContent(w, r, "", info.ModTime(), f)
 	return nil
+}
+
+// The server's timeouts for reading a whole request, and for writing the
+// response. They are short so that slow clients can't
+// hold connections open; requests that send or receive files have longer.
+const (
+	ReadTimeout  = 30 * time.Second
+	WriteTimeout = time.Minute
+	fileTimeout  = 10 * time.Minute
+)
+
+// extendDeadlines gives a request that sends or receives a file, which may
+// be slow, fileTimeout from now to finish, in place of the server's timeouts.
+func extendDeadlines(w http.ResponseWriter) {
+	rc := http.NewResponseController(w)
+	deadline := time.Now().Add(fileTimeout)
+	// Not supported by test recorders, which don't have deadlines anyway
+	_ = rc.SetReadDeadline(deadline)
+	_ = rc.SetWriteDeadline(deadline)
 }
 
 // mediaType gets the lowercase media type of a content type, without parameters.

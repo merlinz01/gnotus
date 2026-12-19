@@ -316,7 +316,7 @@ func withHeader(name, value string) reqOpt {
 // noRedirect marks the request so that redirects aren't followed.
 var noRedirect reqOpt = func(r *http.Request) { r.Header.Set("X-Test-No-Redirect", "1") }
 
-// do makes a request. The body may be nil, a string or []byte (sent as is),
+// do makes a request. The body may be nil, a string, []byte or io.Reader (sent as is),
 // url.Values (sent as a URL-encoded form), multipartBody, or anything else,
 // which is sent as JSON. Redirects are followed unless noRedirect is given.
 func (c *testClient) do(method, path string, body any, opts ...reqOpt) *testResponse {
@@ -333,6 +333,8 @@ func (c *testClient) do(method, path string, body any, opts ...reqOpt) *testResp
 		reader, contentType = strings.NewReader(b.Encode()), "application/x-www-form-urlencoded"
 	case multipartBody:
 		reader, contentType = b.encode()
+	case io.Reader:
+		reader = b
 	default:
 		data, err := json.Marshal(b)
 		if err != nil {

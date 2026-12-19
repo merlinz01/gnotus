@@ -52,6 +52,9 @@ and Gnotus follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   which the server read into memory.
 - Share link tokens are left out of the logs, so anyone who can read the logs can't use them.
 - The CSRF cookie is only sent over HTTPS when `GNOTUS_SESSION_HTTPS_ONLY` is on, as the login cookie is.
+- Requests must be sent within 30 seconds and answered within a minute, except uploads and
+  downloads of files, which have 10 minutes. Before, a client that sent a request very slowly
+  could keep its connection open for as long as it liked.
 
 ## [0.3.0] - 2026-12-19
 
