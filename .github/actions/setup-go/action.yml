@@ -1,0 +1,32 @@
+name: Set up Go
+description: Installs a Go release checked against a pinned SHA-256 hash, and caches modules and builds.
+
+runs:
+  using: composite
+  steps:
+    - name: Install Go
+      shell: bash
+      env:
+        # Keep in step with the golang image in the Dockerfiles. Hashes are
+        # listed at https://go.dev/dl/
+        GO_VERSION: "1.26.12"
+        GO_SHA256: 625e6b3f7170876645a980a9c5813c1bba8b3182ba2d06f002b8dcbb599b9f1f
+      run: |
+        archive="$RUNNER_TEMP/go.tar.gz"
+        curl -fsSL -o "$archive" "https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz"
+        echo "$GO_SHA256  $archive" | sha256sum --check --strict
+        tar -C "$RUNNER_TEMP" -xzf "$archive"
+        rm "$archive"
+        echo "$RUNNER_TEMP/go/bin" >> "$GITHUB_PATH"
+        # Never download a different toolchain
+        echo "GOTOOLCHAIN=local" >> "$GITHUB_ENV"
+
+    - name: Cache Go modules and builds
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/go/pkg/mod
+          ~/.cache/go-build
+        key: go-${{ runner.os }}-${{ hashFiles('.github/actions/setup-go/action.yml') }}-${{ hashFiles('go.sum', 'tools/go.sum') }}
+        restore-keys: |
+          go-${{ runner.os }}-${{ hashFiles('.github/actions/setup-go/action.yml') }}-

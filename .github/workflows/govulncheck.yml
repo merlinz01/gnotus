@@ -23,6 +23,10 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      # Uses the same Go version as the Docker image, whose standard library is checked too
+      # The same Go version as the Docker image, whose standard library is checked too
+      - name: Set up Go
+        uses: ./.github/actions/setup-go
+
+      # govulncheck's version and hashes are pinned in tools/go.mod and tools/go.sum
       - name: Run govulncheck
-        run: docker run --rm -v "$PWD":/src -w /src golang:1.26 go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+        run: go tool -modfile=tools/go.mod govulncheck ./...
