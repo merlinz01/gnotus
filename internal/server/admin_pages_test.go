@@ -78,6 +78,9 @@ func TestUsersPage(t *testing.T) {
 	c := env.client().loginAs(admin)
 	html := c.get("/_users").expectStatus(http.StatusOK).Text()
 	assertContains(t, html, "Page 1 of 2 (13 items)")
+	if n := strings.Count(html, `data-action="end-sessions"`); n != 10 {
+		t.Fatalf("%d end sessions buttons, want 10", n)
+	}
 	if n := strings.Count(html, `data-action="edit-user"`); n != 10 {
 		t.Fatalf("%d users shown, want 10", n)
 	}

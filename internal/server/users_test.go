@@ -212,6 +212,45 @@ func TestDeleteUserUnauthorized(t *testing.T) {
 	usersExpectDetail(t, resp, "Only admins can delete users")
 }
 
+func TestEndSessions(t *testing.T) {
+	env := newTestEnv(t)
+	admin := env.admin()
+	user := env.user()
+	session := env.client().loginAs(user)
+	c := env.client().loginAs(admin)
+	c.post(fmt.Sprintf("/api/users/%d/end-sessions", user.ID), nil).expectStatus(http.StatusNoContent)
+	session.get("/api/auth/user").expectStatus(http.StatusUnauthorized)
+	env.client().loginAs(env.reloadUser(user.ID)).get("/api/auth/user").expectStatus(http.StatusOK)
+}
+
+// Test that an admin ending their own sessions stays logged in where they did it.
+func TestEndOwnSessions(t *testing.T) {
+	env := newTestEnv(t)
+	admin := env.admin()
+	elsewhere := env.client().loginAs(admin)
+	c := env.client().loginAs(admin)
+	c.post(fmt.Sprintf("/api/users/%d/end-sessions", admin.ID), nil).expectStatus(http.StatusNoContent)
+	c.get("/api/auth/user").expectStatus(http.StatusOK)
+	elsewhere.get("/api/auth/user").expectStatus(http.StatusUnauthorized)
+}
+
+func TestEndSessionsUnauthorized(t *testing.T) {
+	env := newTestEnv(t)
+	user := env.user()
+	admin := env.admin()
+	adminSession := env.client().loginAs(admin)
+	c := env.client().loginAs(user)
+	resp := c.post(fmt.Sprintf("/api/users/%d/end-sessions", admin.ID), nil).expectStatus(http.StatusForbidden)
+	usersExpectDetail(t, resp, "Only admins can end users' sessions")
+	adminSession.get("/api/auth/user").expectStatus(http.StatusOK)
+}
+
+func TestEndSessionsNotFound(t *testing.T) {
+	env := newTestEnv(t)
+	c := env.client().loginAs(env.admin())
+	c.post("/api/users/999/end-sessions", nil).expectStatus(http.StatusNotFound)
+}
+
 func TestDeleteUserNotFound(t *testing.T) {
 	env := newTestEnv(t)
 	c := env.client().loginAs(env.admin())

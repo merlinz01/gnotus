@@ -985,6 +985,18 @@ function deleteUser(button) {
   return changeRow(button, () => api(`/api/users/${row.dataset.userId}`, { method: 'DELETE' }))
 }
 
+function endSessions(button) {
+  const row = button.closest('tr')
+  const message =
+    row.dataset.userId === userId
+      ? 'Log yourself out on all your other devices and browsers?'
+      : `Log ${row.dataset.username} out on all their devices and browsers?`
+  if (!confirm(message)) return
+  return changeRow(button, () =>
+    api(`/api/users/${row.dataset.userId}/end-sessions`, { method: 'POST' })
+  )
+}
+
 function fillFilename(input) {
   const target = document.querySelector(input.dataset.filenameInput)
   if (input.files.length > 0) target.value = input.files[0].name
@@ -1521,6 +1533,7 @@ const actions = {
   'edit-user': (button) => openUserDialog(button.closest('tr')),
   'change-password': openPasswordDialog,
   'delete-user': deleteUser,
+  'end-sessions': endSessions,
   'new-upload': () => openDialogForm('new-upload-dialog'),
   'edit-upload': openUploadDialog,
   'delete-upload': deleteUpload,

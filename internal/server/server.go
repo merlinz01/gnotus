@@ -112,6 +112,7 @@ func (s *Server) routes() http.Handler {
 	rt.handle(post, pattern("/api/users/"), api(s.createUser))
 	rt.handle(put, pattern("/api/users/{user_id}"), api(s.updateUser))
 	rt.handle(post, pattern("/api/users/{user_id}/change-password"), api(s.changePassword))
+	rt.handle(post, pattern("/api/users/{user_id}/end-sessions"), api(s.endSessions))
 	rt.handle(del, pattern("/api/users/{user_id}"), api(s.deleteUser))
 
 	rt.handle(post, pattern("/api/docs/"), api(s.createDoc))

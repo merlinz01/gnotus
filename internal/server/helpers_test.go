@@ -150,6 +150,16 @@ func (e *testEnv) reloadDoc(id int64) *store.Doc {
 	return d
 }
 
+// reloadUser gets a user's current values from the database.
+func (e *testEnv) reloadUser(id int64) *store.User {
+	e.t.Helper()
+	u, err := e.db.UserByID(context.Background(), id)
+	if err != nil {
+		e.t.Fatalf("reloading user %d: %v", id, err)
+	}
+	return u
+}
+
 // testClient makes requests to the test server with a cookie jar, sending
 // a valid CSRF token like a browser running the app's script would.
 type testClient struct {

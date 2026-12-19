@@ -278,6 +278,36 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+// endSessions logs a user out everywhere, as when they've lost a device.
+// An admin ending their own sessions stays logged in where they did it.
+func (s *Server) endSessions(w http.ResponseWriter, r *http.Request) error {
+	current, err := s.loggedInUser(w, r)
+	if err != nil {
+		return err
+	}
+	if _, err := pathInt(r, "user_id"); err != nil {
+		return err
+	}
+	if !current.IsAdmin() {
+		return errorf(http.StatusForbidden, "Only admins can end users' sessions")
+	}
+	user, err := s.userFromPath(r)
+	if err != nil {
+		return err
+	}
+	if err := s.db.EndSessions(r.Context(), user); err != nil {
+		return err
+	}
+	if user.ID == current.ID {
+		sess := getSession(r)
+		sess.Version = user.SessionVersion
+		sess.modified = true
+	}
+	slog.Info("Sessions ended", "user", user.Username, "by", current.Username)
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
 func (s *Server) deleteUser(w http.ResponseWriter, r *http.Request) error {
 	current, err := s.loggedInUser(w, r)
 	if err != nil {
