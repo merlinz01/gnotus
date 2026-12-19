@@ -61,7 +61,10 @@ func describeSchema(t *testing.T, db *sql.DB) string {
 	for _, table := range tables {
 		fmt.Fprintf(&b, "table %s\n", table)
 		var createSQL string
-		db.QueryRow(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?`, table).Scan(&createSQL)
+		if err := db.QueryRow(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?`, table).
+			Scan(&createSQL); err != nil {
+			t.Fatal(err)
+		}
 		autoincrement := strings.Contains(strings.ToUpper(createSQL), "AUTOINCREMENT")
 		eachRow(t, db, `SELECT name, type, "notnull", COALESCE(dflt_value, ''), pk FROM pragma_table_info(?) ORDER BY cid`,
 			[]any{table}, func(v []string) {

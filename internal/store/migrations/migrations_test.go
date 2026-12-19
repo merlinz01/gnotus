@@ -35,6 +35,15 @@ func exec(t *testing.T, db *sql.DB, query string, args ...any) {
 	}
 }
 
+func hasTable(t *testing.T, db *sql.DB, name string) bool {
+	t.Helper()
+	var n int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = ?`, name).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	return n > 0
+}
+
 func upTo(version int) []Migration {
 	for i, m := range All {
 		if m.Version > version {
@@ -54,7 +63,9 @@ func appliedNames(t *testing.T, db *sql.DB) []string {
 	var names []string
 	for rows.Next() {
 		var name string
-		rows.Scan(&name)
+		if err := rows.Scan(&name); err != nil {
+			t.Fatal(err)
+		}
 		names = append(names, name)
 	}
 	return names
@@ -80,9 +91,7 @@ func TestNewDatabase(t *testing.T) {
 	if title != "Home" || urlpath != "/" || slug != "" || !public {
 		t.Fatalf("home page %q %q %q %v", title, urlpath, slug, public)
 	}
-	var aerich int
-	db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE name = 'aerich'`).Scan(&aerich)
-	if aerich != 0 {
+	if hasTable(t, db, "aerich") {
 		t.Fatal("aerich table created")
 	}
 }
@@ -128,7 +137,9 @@ func TestOldPythonDatabase(t *testing.T) {
 	for rows.Next() {
 		var r [4]string
 		var parent sql.NullString
-		rows.Scan(&r[0], &r[1], &r[2], &parent)
+		if err := rows.Scan(&r[0], &r[1], &r[2], &parent); err != nil {
+			t.Fatal(err)
+		}
 		r[3] = parent.String
 		got = append(got, r)
 	}
@@ -158,10 +169,11 @@ func TestCurrentPythonDatabase(t *testing.T) {
 	if names := appliedNames(t, db); len(names) != len(All) {
 		t.Fatalf("applied %v", names)
 	}
-	var docs, aerich int
-	db.QueryRow(`SELECT COUNT(*) FROM "docs"`).Scan(&docs)
-	db.QueryRow(`SELECT COUNT(*) FROM sqlite_master WHERE name = 'aerich'`).Scan(&aerich)
-	if docs != 1 || aerich != 0 {
-		t.Fatalf("%d docs, %d aerich tables", docs, aerich)
+	var docs int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM "docs"`).Scan(&docs); err != nil {
+		t.Fatal(err)
+	}
+	if docs != 1 || hasTable(t, db, "aerich") {
+		t.Fatalf("%d docs, aerich table kept: %v", docs, hasTable(t, db, "aerich"))
 	}
 }

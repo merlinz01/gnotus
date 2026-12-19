@@ -61,7 +61,7 @@ func (v value) input() any {
 		return v.str
 	}
 	var x any
-	json.Unmarshal(v.raw, &x)
+	_ = json.Unmarshal(v.raw, &x) // Already checked to be valid JSON
 	return x
 }
 

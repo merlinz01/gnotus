@@ -148,7 +148,9 @@ func TestTimestampsKeepMicroseconds(t *testing.T) {
 		t.Fatal(err)
 	}
 	var raw string
-	db.QueryRow(`SELECT "created_at" || '' FROM "users" WHERE "id" = ?`, u.ID).Scan(&raw)
+	if err := db.QueryRow(`SELECT "created_at" || '' FROM "users" WHERE "id" = ?`, u.ID).Scan(&raw); err != nil {
+		t.Fatal(err)
+	}
 	if raw != "2026-03-04 05:06:07.891234+00:00" {
 		t.Fatalf("stored %q", raw)
 	}

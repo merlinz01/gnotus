@@ -269,10 +269,11 @@ docker compose -f compose.dev.yml exec backend go run ./cmd/gnotus <command>
    The app will be available at `http://localhost:8000`.
    Create a user with `go run ./cmd/gnotus create-user`.
 
-1. **Run the tests**
+1. **Run the tests and the linter**
 
    ```bash
    go test ./...
+   golangci-lint run ./...
    ```
 
 ### Management commands

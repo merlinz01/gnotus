@@ -22,7 +22,6 @@ import (
 	"time"
 
 	"github.com/merlinz01/gnotus/internal/config"
-	"github.com/merlinz01/gnotus/internal/markdown"
 	"github.com/merlinz01/gnotus/internal/password"
 	"github.com/merlinz01/gnotus/internal/store"
 )
@@ -113,10 +112,9 @@ func (e *testEnv) insertDoc(d *store.Doc) *store.Doc {
 	e.t.Helper()
 	ctx := context.Background()
 	if d.URLPath == "" {
-		switch {
-		case d.ParentID == nil:
+		if d.ParentID == nil {
 			d.URLPath = "/"
-		default:
+		} else {
 			parent, err := e.db.DocByID(ctx, *d.ParentID)
 			if err != nil {
 				e.t.Fatal(err)
@@ -140,18 +138,6 @@ func (e *testEnv) insertDoc(d *store.Doc) *store.Doc {
 // createHome adds the home page.
 func (e *testEnv) createHome() *store.Doc {
 	return e.insertDoc(&store.Doc{Title: "Home", Public: true})
-}
-
-// createDoc adds a document under the parent, rendering its Markdown.
-func (e *testEnv) createDoc(parent *store.Doc, title, slug string, public bool, md string) *store.Doc {
-	e.t.Helper()
-	d := &store.Doc{ParentID: &parent.ID, Title: title, Slug: slug, Public: public, Markdown: md}
-	html, subtitles := markdown.Render(md)
-	d.HTML = html
-	for _, s := range subtitles {
-		d.Subtitles = append(d.Subtitles, store.Subtitle(s))
-	}
-	return e.insertDoc(d)
 }
 
 // reloadDoc gets the document's current state from the database.
@@ -299,10 +285,11 @@ type multipartBody struct {
 }
 
 func (m multipartBody) encode() (io.Reader, string) {
+	// Writing to a bytes.Buffer doesn't fail
 	var buf bytes.Buffer
 	w := multipart.NewWriter(&buf)
 	for k, v := range m.Fields {
-		w.WriteField(k, v)
+		_ = w.WriteField(k, v)
 	}
 	for _, f := range m.Files {
 		h := textproto.MIMEHeader{}
@@ -311,7 +298,7 @@ func (m multipartBody) encode() (io.Reader, string) {
 			h.Set("Content-Type", f.ContentType)
 		}
 		part, _ := w.CreatePart(h)
-		part.Write(f.Content)
+		_, _ = part.Write(f.Content)
 	}
 	w.Close()
 	return &buf, w.FormDataContentType()

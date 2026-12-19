@@ -250,7 +250,8 @@ func (s *Server) changePassword(w http.ResponseWriter, r *http.Request) error {
 		return errorf(http.StatusForbidden, "Only admins can change other users' passwords")
 	}
 	// Admins can reset passwords without the old password
-	if !(oldPassword == "" && current.IsAdmin()) && !s.checkPassword(r, user, oldPassword) {
+	adminReset := oldPassword == "" && current.IsAdmin()
+	if !adminReset && !s.checkPassword(r, user, oldPassword) {
 		return errorf(http.StatusBadRequest, "Old password is incorrect")
 	}
 	if err := s.db.SetPasswordHash(r.Context(), user, password.Hash(newPassword)); err != nil {

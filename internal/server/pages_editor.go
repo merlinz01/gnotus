@@ -100,7 +100,7 @@ func (s *Server) sitemapXML(w http.ResponseWriter, r *http.Request) error {
 	b.WriteString(`<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`)
 	for _, doc := range docs {
 		b.WriteString("<url><loc>")
-		xml.EscapeText(&b, []byte(s.settings.BaseURL+doc.URLPath))
+		_ = xml.EscapeText(&b, []byte(s.settings.BaseURL+doc.URLPath))
 		b.WriteString("</loc><lastmod>")
 		b.WriteString(isoformat(doc.UpdatedAt.Truncate(1e9)))
 		b.WriteString("</lastmod></url>")

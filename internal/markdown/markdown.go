@@ -105,12 +105,12 @@ type strikethroughRenderer struct{}
 
 func (strikethroughRenderer) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
 	reg.Register(east.KindStrikethrough, func(w util.BufWriter, _ []byte, _ ast.Node, entering bool) (ast.WalkStatus, error) {
+		tag := "</s>"
 		if entering {
-			w.WriteString("<s>")
-		} else {
-			w.WriteString("</s>")
+			tag = "<s>"
 		}
-		return ast.WalkContinue, nil
+		_, err := w.WriteString(tag)
+		return ast.WalkContinue, err
 	})
 }
 

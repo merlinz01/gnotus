@@ -187,7 +187,7 @@ func (w dirWriter) CopyFile(name, source string) error {
 		return err
 	}
 	if info, err := src.Stat(); err == nil {
-		os.Chtimes(p, info.ModTime(), info.ModTime())
+		_ = os.Chtimes(p, info.ModTime(), info.ModTime()) // Keeping the time is optional
 	}
 	return nil
 }

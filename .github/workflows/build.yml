@@ -31,6 +31,9 @@ jobs:
       - name: Run Go tests
         run: docker run --rm -v "$PWD":/src -w /src golang:1.26 sh -c 'go vet ./... && go test ./...'
 
+      - name: Lint Go code
+        run: docker run --rm -v "$PWD":/src -w /src golangci/golangci-lint:v2.16.0 golangci-lint run ./...
+
       # The tests of the Python version are kept until the Go rewrite replaces it
       - name: Build Python test image
         run: docker build -f python.Dockerfile -t gnotus-python-tests .

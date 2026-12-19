@@ -98,7 +98,7 @@ func setup() (*config.Settings, *store.DB, error) {
 func serve(args []string) error {
 	flags := flag.NewFlagSet("serve", flag.ExitOnError)
 	addr := flags.String("addr", "", "address to listen on (default $GNOTUS_LISTEN_ADDR or :8080)")
-	flags.Parse(args)
+	_ = flags.Parse(args) // Exits on error
 	settings, db, err := setup()
 	if err != nil {
 		return err
@@ -136,7 +136,7 @@ func serve(args []string) error {
 }
 
 func migrate(args []string) error {
-	flag.NewFlagSet("migrate", flag.ExitOnError).Parse(args)
+	_ = flag.NewFlagSet("migrate", flag.ExitOnError).Parse(args) // Exits on error
 	_, db, err := setup()
 	if err != nil {
 		return err
@@ -170,7 +170,7 @@ func createUser(args []string) error {
 	admin := flags.Bool("admin", false, "make the user an admin")
 	username := flags.String("username", "", "username of the new user (prompted for if not given)")
 	pw := flags.String("password", "", "password of the new user (prompted for if not given)")
-	flags.Parse(args)
+	_ = flags.Parse(args) // Exits on error
 	adminSet := false
 	flags.Visit(func(f *flag.Flag) { adminSet = adminSet || f.Name == "admin" })
 	reader := bufio.NewReader(os.Stdin)
@@ -227,7 +227,7 @@ func dumpDocs(args []string) error {
 	revisions := flags.Bool("revisions", false, "include revisions")
 	public := flags.Bool("public", false, "only dump public documents")
 	attachments := flags.Bool("attachments", false, "include attachments")
-	flags.Parse(args)
+	_ = flags.Parse(args) // Exits on error
 	given := 0
 	for _, v := range []string{*dir, *zipPath, *singleFile} {
 		if v != "" {
@@ -272,7 +272,7 @@ func dumpDocs(args []string) error {
 }
 
 func index(args []string) error {
-	flag.NewFlagSet("index", flag.ExitOnError).Parse(args)
+	_ = flag.NewFlagSet("index", flag.ExitOnError).Parse(args) // Exits on error
 	settings, db, err := setup()
 	if err != nil {
 		return err

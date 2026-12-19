@@ -1,0 +1,21 @@
+version: "2"
+
+linters:
+  settings:
+    errcheck:
+      exclude-functions:
+        # The response is already committed; a failed write can't be reported
+        - (net/http.ResponseWriter).Write
+        # Called after an error, or after Commit, when it fails harmlessly
+        - (*database/sql.Tx).Rollback
+        # Best-effort removal of temporary files
+        - (*mime/multipart.Form).RemoveAll
+  exclusions:
+    presets:
+      # Unchecked errors from Close, os.Remove, fmt.Fprint and the like,
+      # which are cleanup after another error or can't usefully be handled
+      - std-error-handling
+
+issues:
+  max-issues-per-linter: 0
+  max-same-issues: 0

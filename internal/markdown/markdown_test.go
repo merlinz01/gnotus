@@ -32,7 +32,10 @@ func TestRenderMatchesPython(t *testing.T) {
 		if normalizeHTML(t, html) != normalizeHTML(t, c.HTML) {
 			t.Errorf("Render(%q):\n got: %s\nwant: %s", c.Markdown, html, c.HTML)
 		}
-		if !reflect.DeepEqual(subtitles, c.Subtitles) && !(len(subtitles) == 0 && len(c.Subtitles) == 0) {
+		if c.Subtitles == nil {
+			c.Subtitles = []Subtitle{}
+		}
+		if !reflect.DeepEqual(subtitles, c.Subtitles) {
 			t.Errorf("Render(%q) subtitles:\n got: %v\nwant: %v", c.Markdown, subtitles, c.Subtitles)
 		}
 		if got := Summarize(html, 160); got != c.Summary {

@@ -72,12 +72,16 @@ func TestIndexing(t *testing.T) {
 		t.Fatalf("requests:\n%s", strings.Join(f.requests, "\n"))
 	}
 	var docs []Doc
-	json.Unmarshal([]byte(f.bodies["PUT /indexes/docs/documents?primaryKey=id"]), &docs)
+	if err := json.Unmarshal([]byte(f.bodies["PUT /indexes/docs/documents?primaryKey=id"]), &docs); err != nil {
+		t.Fatal(err)
+	}
 	if len(docs) != 1 || docs[0] != (Doc{ID: "5", URLPath: "/guide", Title: "Guide", Text: "Guide\nA & B", Public: true}) {
 		t.Fatalf("indexed %+v", docs)
 	}
 	var settings map[string]any
-	json.Unmarshal([]byte(f.bodies["PATCH /indexes/docs/settings"]), &settings)
+	if err := json.Unmarshal([]byte(f.bodies["PATCH /indexes/docs/settings"]), &settings); err != nil {
+		t.Fatal(err)
+	}
 	if settings["filterableAttributes"].([]any)[0] != "public" {
 		t.Fatalf("settings %v", settings)
 	}
@@ -117,7 +121,9 @@ func TestSearch(t *testing.T) {
 		t.Fatalf("results %+v", results)
 	}
 	var params map[string]any
-	json.Unmarshal([]byte(f.bodies["POST /indexes/docs/search"]), &params)
+	if err := json.Unmarshal([]byte(f.bodies["POST /indexes/docs/search"]), &params); err != nil {
+		t.Fatal(err)
+	}
 	if params["q"] != "install" || params["filter"].([]any)[0] != "public = true" {
 		t.Fatalf("params %v", params)
 	}
