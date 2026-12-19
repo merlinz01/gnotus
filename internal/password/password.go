@@ -24,15 +24,36 @@ const (
 
 var b64 = base64.RawStdEncoding
 
+// The most hashes computed at once. Each takes the hash's memory cost,
+// 64 MiB for new hashes, so many logins at once could use up the memory.
+const maxConcurrent = 4
+
+var slots = make(chan struct{}, maxConcurrent)
+
+// key derives the key, waiting while maxConcurrent others are being derived.
+func key(argon2id bool, password, salt []byte, time, memory uint32, threads uint8, keyLen uint32) []byte {
+	slots <- struct{}{}
+	defer func() { <-slots }()
+	return derive(argon2id, password, salt, time, memory, threads, keyLen)
+}
+
+// derive derives an Argon2id or Argon2i key; tests may replace it.
+var derive = func(argon2id bool, password, salt []byte, time, memory uint32, threads uint8, keyLen uint32) []byte {
+	if argon2id {
+		return argon2.IDKey(password, salt, time, memory, threads, keyLen)
+	}
+	return argon2.Key(password, salt, time, memory, threads, keyLen)
+}
+
 // Hash hashes a password.
 func Hash(password string) string {
 	salt := make([]byte, saltLen)
 	if _, err := rand.Read(salt); err != nil {
 		panic(err)
 	}
-	key := argon2.IDKey([]byte(password), salt, timeCost, memoryCost, parallelism, hashLen)
+	k := key(true, []byte(password), salt, timeCost, memoryCost, parallelism, hashLen)
 	return fmt.Sprintf("$argon2id$v=%d$m=%d,t=%d,p=%d$%s$%s",
-		argon2.Version, memoryCost, timeCost, parallelism, b64.EncodeToString(salt), b64.EncodeToString(key))
+		argon2.Version, memoryCost, timeCost, parallelism, b64.EncodeToString(salt), b64.EncodeToString(k))
 }
 
 type params struct {
@@ -81,13 +102,8 @@ func Check(hash, password string) (ok, needsRehash bool) {
 	if err != nil {
 		return false, false
 	}
-	var key []byte
-	if p.variant == "argon2id" {
-		key = argon2.IDKey([]byte(password), p.salt, p.time, p.memory, p.threads, uint32(len(p.key)))
-	} else {
-		key = argon2.Key([]byte(password), p.salt, p.time, p.memory, p.threads, uint32(len(p.key)))
-	}
-	if subtle.ConstantTimeCompare(key, p.key) != 1 {
+	k := key(p.variant == "argon2id", []byte(password), p.salt, p.time, p.memory, p.threads, uint32(len(p.key)))
+	if subtle.ConstantTimeCompare(k, p.key) != 1 {
 		return false, false
 	}
 	needsRehash = p.variant != "argon2id" || p.memory != memoryCost || p.time != timeCost ||

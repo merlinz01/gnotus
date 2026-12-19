@@ -39,6 +39,8 @@ and Gnotus follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   whose type isn't known are saved as `application/octet-stream`, rather than with the type the
   browser sent. Before, if other extensions were allowed, an editor could upload a file
   that ran as a page or script of the site.
+- At most 4 passwords are checked or hashed at once, since each takes 64 MiB of memory.
+  Before, many logins at once could use up the server's memory.
 
 ## [0.3.0] - 2026-12-19
 

@@ -2,7 +2,9 @@ package password
 
 import (
 	"strings"
+	"sync"
 	"testing"
+	"time"
 )
 
 // Made with argon2-cffi's PasswordHasher
@@ -35,5 +37,31 @@ func TestHash(t *testing.T) {
 		if ok, _ := Check(invalid, "password"); ok {
 			t.Fatalf("invalid hash %q accepted", invalid)
 		}
+	}
+}
+
+func TestConcurrencyLimit(t *testing.T) {
+	original := derive
+	t.Cleanup(func() { derive = original })
+	var mu sync.Mutex
+	running, most := 0, 0
+	derive = func(_ bool, _, _ []byte, _, _ uint32, _ uint8, keyLen uint32) []byte {
+		mu.Lock()
+		running++
+		most = max(most, running)
+		mu.Unlock()
+		time.Sleep(10 * time.Millisecond)
+		mu.Lock()
+		running--
+		mu.Unlock()
+		return make([]byte, keyLen)
+	}
+	var wg sync.WaitGroup
+	for range 3 * maxConcurrent {
+		wg.Go(func() { Hash("password") })
+	}
+	wg.Wait()
+	if most != maxConcurrent {
+		t.Fatalf("%d hashes ran at once, want %d", most, maxConcurrent)
 	}
 }
