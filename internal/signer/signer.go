@@ -60,11 +60,10 @@ func (s *Signer) Sign(value string) string {
 
 // Unsign checks the signature of a signed value and returns the value.
 func (s *Signer) Unsign(signed string) (string, error) {
-	i := strings.LastIndex(signed, sep)
-	if i < 0 {
+	value, sig, ok := strings.CutLast(signed, sep)
+	if !ok {
 		return "", ErrBadSignature
 	}
-	value, sig := signed[:i], signed[i+1:]
 	if subtle.ConstantTimeCompare([]byte(sig), []byte(s.signature(value))) != 1 {
 		return "", ErrBadSignature
 	}

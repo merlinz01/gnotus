@@ -230,7 +230,7 @@ docker compose -f compose.dev.yml exec backend go run ./cmd/gnotus <command>
 
 1. **Install Go**
 
-   Gnotus needs [Go](https://go.dev/dl/) 1.26 or later.
+   Gnotus needs [Go](https://go.dev/dl/) 1.27.5 or later.
 
 1. **Configure environment**
 

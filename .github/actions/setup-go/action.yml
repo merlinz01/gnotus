@@ -9,8 +9,8 @@ runs:
       env:
         # Keep in step with the golang image in the Dockerfiles. Hashes are
         # listed at https://go.dev/dl/
-        GO_VERSION: "1.26.12"
-        GO_SHA256: 625e6b3f7170876645a980a9c5813c1bba8b3182ba2d06f002b8dcbb599b9f1f
+        GO_VERSION: "1.27.5"
+        GO_SHA256: 174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91
       run: |
         archive="$RUNNER_TEMP/go.tar.gz"
         curl -fsSL -o "$archive" "https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz"

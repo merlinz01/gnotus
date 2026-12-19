@@ -77,11 +77,11 @@ var mediaTypes = map[string]string{
 
 // guessMediaType guesses the media type of a file from its extension.
 func guessMediaType(filename string) string {
-	i := strings.LastIndex(filename, ".")
-	if i < 0 {
+	_, ext, ok := strings.CutLast(filename, ".")
+	if !ok {
 		return ""
 	}
-	ext := strings.ToLower(filename[i+1:])
+	ext = strings.ToLower(ext)
 	if t, ok := mediaTypes[ext]; ok {
 		return t
 	}

@@ -2,7 +2,7 @@
 // Run them from the repository root with: go tool -modfile=tools/go.mod <tool>
 module github.com/merlinz01/gnotus/tools
 
-go 1.26.0
+go 1.27.5
 
 tool golang.org/x/vuln/cmd/govulncheck
 
