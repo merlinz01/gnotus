@@ -205,6 +205,8 @@ Backups are kept until you delete them.
 > the Python version's, and it skips the ones the Python version recorded in its `aerich` table.
 > It then removes that table, so the Python version can't be run on the database afterwards,
 > only on the backup made before the upgrade.
+> To go back to the Python version, restore the backup as above and set the `gnotus` service's
+> image in `compose.yml` to `docker.io/merlinz01/gnotus:python`, the last Python release.
 > Uploaded files aren't part of the backup, but the upgrade doesn't change them.
 > You may also want to back up the whole `data` directory yourself before upgrading.
 
