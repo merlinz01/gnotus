@@ -316,9 +316,6 @@ The server serves both the API (under `/api`) and the pages:
 
 The static files are built into the binary, along with the templates.
 
-The rest of `app/` and `test/` are the earlier Python version and its tests,
-which are kept until the Go rewrite replaces it.
-
 The JavaScript and CSS are formatted with [Prettier](https://prettier.io) using the configuration in `.prettierrc.json`.
 
 ## License

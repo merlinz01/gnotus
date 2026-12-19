@@ -5,9 +5,4 @@
 !/icon.svg
 !/cmd
 !/internal
-!/app
-!/migrations
-!/pyproject.toml
-!/uv.lock
-!/entrypoint-dev.sh
-**/__pycache__
+!/app/static
