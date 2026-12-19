@@ -39,6 +39,10 @@ and Gnotus follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Code is easier to read: inline code and code blocks use the text color instead of the
   secondary color, at a size that matches the text around them, and keys written as `<kbd>`
   look like keys.
+- Tables are easier to read: a table too wide for the page scrolls sideways instead of
+  splitting words and numbers, the header has dark text on a light background instead of white on
+  the secondary color, columns have lines between them, numbers line up, cells are aligned to
+  the top, and tables have space above and below them.
 
 ### Removed
 

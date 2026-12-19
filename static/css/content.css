@@ -331,19 +331,38 @@ SOFTWARE. */
   margin-bottom: 0.2rem;
 }
 
-/* Tables */
+/* Tables. Like GitHub's, a table too wide for the page scrolls sideways,
+   and its cells only wrap at spaces. */
 .gnotus-content table {
-  border: var(--border-subtle);
+  --table-border: 1px solid color-mix(in oklab, var(--color-base-content) 14%, transparent);
+  display: block;
+  width: max-content;
+  max-width: 100%;
+  margin: 1rem 0;
+  overflow-x: auto;
+  border: var(--table-border);
   border-radius: var(--border-radius);
+  border-collapse: separate;
   border-spacing: 0;
-  table-layout: fixed;
+  /* Digits of the same width, so numbers line up */
+  font-variant-numeric: tabular-nums;
 }
 
 .gnotus-content table td,
 .gnotus-content table th {
   padding: 0.4rem 0.8rem;
+  border-right: var(--table-border);
+  border-bottom: var(--table-border);
   text-align: left;
-  word-break: break-word;
+  vertical-align: top;
+}
+
+.gnotus-content table tr > :last-child {
+  border-right: none;
+}
+
+.gnotus-content table > :last-child > tr:last-child > * {
+  border-bottom: none;
 }
 
 .gnotus-content table [align='center'] {
@@ -354,21 +373,13 @@ SOFTWARE. */
   text-align: right;
 }
 
-.gnotus-content table thead {
-  background-color: var(--color-secondary);
-  color: var(--color-base-100);
-}
-
-.gnotus-content table thead tr:first-child th:first-child {
-  border-top-left-radius: var(--border-radius);
-}
-
-.gnotus-content table thead tr:first-child th:last-child {
-  border-top-right-radius: var(--border-radius);
+.gnotus-content table th {
+  font-weight: bold;
+  background-color: color-mix(in oklab, var(--color-base-content) 7%, transparent);
 }
 
 .gnotus-content table tbody tr:nth-child(even) {
-  background-color: var(--color-base-200);
+  background-color: color-mix(in oklab, var(--color-base-content) 3%, transparent);
 }
 
 /* Quotes */
