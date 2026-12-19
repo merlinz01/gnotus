@@ -2,6 +2,7 @@ package signer
 
 import (
 	"encoding/base64"
+	"strings"
 	"testing"
 	"time"
 )
@@ -43,5 +44,34 @@ func TestSerializerMatchesItsdangerous(t *testing.T) {
 	}
 	if err := s.Loads(pyCSRF+"x", &value); err == nil {
 		t.Fatal("tampered value was accepted")
+	}
+}
+
+// Test that values itsdangerous compressed with zlib, as it does when that's
+// shorter, can be loaded.
+func TestLoadsCompressed(t *testing.T) {
+	// URLSafeSerializer("secret", salt="csrftoken").dumps({"token": "a" * 200})
+	const pyCompressed = ".eJyrVirJz07NU7JSShwmQKkWAPw5T6Q.QRCj25zUhPo1vwPhpzEx6FTkQ-U"
+	s := New("secret", "csrftoken")
+	var value struct{ Token string }
+	if err := s.Loads(pyCompressed, &value); err != nil || value.Token != strings.Repeat("a", 200) {
+		t.Fatalf("loads: %q, %v", value.Token, err)
+	}
+}
+
+// Test that values with a valid signature but a payload that can't be
+// decoded are refused rather than loaded partly.
+func TestLoadsInvalidPayload(t *testing.T) {
+	s := New("secret", "csrftoken")
+	for name, payload := range map[string]string{
+		"bad base64":     "!!!",
+		"bad JSON":       b64encode([]byte("{not json")),
+		"bad zlib":       "." + b64encode([]byte("not zlib")),
+		"truncated zlib": ".eJyrVirJz07NU7JSShwmQKkW",
+	} {
+		var value any
+		if err := s.Loads(s.Sign(payload), &value); err != ErrBadSignature {
+			t.Errorf("%s: %v, %v", name, value, err)
+		}
 	}
 }

@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/merlinz01/gnotus/internal/password"
 	"github.com/merlinz01/gnotus/internal/store"
 )
 
@@ -173,4 +174,33 @@ func TestSessionWithoutVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 	c.get("/api/auth/user").expectStatus(http.StatusUnauthorized)
+}
+
+// Test that logging in replaces a hash made with other parameters, like
+// those of older versions, with one made with the current ones.
+func TestLoginUpgradesPasswordHash(t *testing.T) {
+	env := newTestEnv(t)
+	// Made with argon2-cffi with t=2
+	const oldHash = "$argon2id$v=19$m=65536,t=2,p=4$vCU6JQDQsv0N0kq57ZGLuQ$TlYBRJ5Bvbj4PpRh8QWjl/IXHDA13P2wRULnw+iqKvA"
+	user := &store.User{Username: "user", PasswordHash: oldHash, Role: store.RoleUser, IsActive: true}
+	if err := env.db.CreateUser(t.Context(), user); err != nil {
+		t.Fatal(err)
+	}
+
+	// Not with the wrong password
+	env.client().post("/api/auth/login", map[string]any{"username": "user", "password": "wrong"}).
+		expectStatus(http.StatusUnauthorized)
+	if hash := env.reloadUser(user.ID).PasswordHash; hash != oldHash {
+		t.Fatalf("hash changed to %q after a failed login", hash)
+	}
+
+	env.client().post("/api/auth/login", map[string]any{"username": "user", "password": "s3cret pw"}).
+		expectStatus(http.StatusOK)
+	hash := env.reloadUser(user.ID).PasswordHash
+	if ok, rehash := password.Check(hash, "s3cret pw"); hash == oldHash || !ok || rehash {
+		t.Fatalf("hash %q after logging in", hash)
+	}
+	// And the new hash works
+	env.client().post("/api/auth/login", map[string]any{"username": "user", "password": "s3cret pw"}).
+		expectStatus(http.StatusOK)
 }
