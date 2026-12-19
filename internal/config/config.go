@@ -9,6 +9,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"net"
+	"net/url"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -65,6 +67,14 @@ type Settings struct {
 	// Indexing
 	DisableSearch bool `env:"DISABLE_SEARCH"`
 
+	// Single sign-on with OpenID Connect, enabled by setting the issuer.
+	// Existing users log in with it when the username claim matches their username.
+	OIDCIssuer        string `env:"OIDC_ISSUER"`
+	OIDCClientID      string `env:"OIDC_CLIENT_ID"`
+	OIDCClientSecret  string `env:"OIDC_CLIENT_SECRET"`
+	OIDCName          string `env:"OIDC_NAME"` // Shown on the login button
+	OIDCUsernameClaim string `env:"OIDC_USERNAME_CLAIM"`
+
 	// Uploads
 	UploadsDir                      string   `env:"UPLOADS_DIR"`
 	MaxUploadSize                   int64    `env:"MAX_UPLOAD_SIZE"`
@@ -103,6 +113,8 @@ func Defaults() *Settings {
 		CSRFCookieSameSite:      "strict",
 		RateLimitRequests:       60,
 		RateLimitWindow:         60,
+		OIDCName:                "SSO",
+		OIDCUsernameClaim:       "preferred_username",
 		UploadsDir:              "./uploads",
 		MaxUploadSize:           10 * 1024 * 1024, // 10 MB
 		MaxUploadFilenameLength: 64,
@@ -299,8 +311,46 @@ func (s *Settings) Validate() error {
 			return fmt.Errorf("invalid frame ancestor: %q", source)
 		}
 	}
+	if err := s.validateOIDC(); err != nil {
+		return err
+	}
 	s.BaseURL = strings.TrimRight(s.BaseURL, "/")
 	return nil
+}
+
+// OIDCEnabled reports whether single sign-on with OpenID Connect is set up.
+func (s *Settings) OIDCEnabled() bool { return s.OIDCIssuer != "" }
+
+func (s *Settings) validateOIDC() error {
+	if !s.OIDCEnabled() {
+		return nil
+	}
+	u, err := url.Parse(s.OIDCIssuer)
+	if err != nil || u.Host == "" {
+		return fmt.Errorf("%sOIDC_ISSUER: must be a URL like https://auth.example.com", prefix)
+	}
+	// Plain HTTP would let anyone on the network change the provider's keys
+	if u.Scheme != "https" && (u.Scheme != "http" || !isLoopback(u.Hostname())) {
+		return fmt.Errorf("%sOIDC_ISSUER: must be an https:// URL", prefix)
+	}
+	if s.OIDCClientID == "" {
+		return fmt.Errorf("%sOIDC_CLIENT_ID: must be set when %sOIDC_ISSUER is", prefix, prefix)
+	}
+	if strings.TrimSpace(s.OIDCName) == "" {
+		return fmt.Errorf("%sOIDC_NAME: must not be empty", prefix)
+	}
+	if s.OIDCUsernameClaim == "" {
+		return fmt.Errorf("%sOIDC_USERNAME_CLAIM: must not be empty", prefix)
+	}
+	return nil
+}
+
+func isLoopback(host string) bool {
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }
 
 // SQLitePath gets the database file path from the database URL, like

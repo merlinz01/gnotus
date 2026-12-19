@@ -101,10 +101,20 @@ func logURI(u *url.URL) string {
 	if rest, ok := strings.CutPrefix(u.Path, "/_share/"); ok && rest != "" {
 		logged.Path, logged.RawPath = "/_share/"+redacted, ""
 	}
-	if query := u.Query(); query.Has("share_token") {
-		for i := range query["share_token"] {
-			query["share_token"][i] = redacted
+	secrets := []string{"share_token"}
+	if u.Path == oidcCallbackPath {
+		// The code gets the provider's tokens for the user
+		secrets = append(secrets, "code", "state")
+	}
+	query := u.Query()
+	changed := false
+	for _, name := range secrets {
+		for i := range query[name] {
+			query[name][i] = redacted
+			changed = true
 		}
+	}
+	if changed {
 		logged.RawQuery = query.Encode()
 	}
 	return logged.RequestURI()

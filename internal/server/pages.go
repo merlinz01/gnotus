@@ -176,6 +176,9 @@ func (s *Server) loginPage(w http.ResponseWriter, r *http.Request) error {
 		return nil
 	}
 	ctx["next"] = next
+	if s.settings.OIDCEnabled() {
+		ctx["oidc_name"] = s.settings.OIDCName
+	}
 	return s.pageResponse(w, r, "login.html", ctx, http.StatusOK)
 }
 

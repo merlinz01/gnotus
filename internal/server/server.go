@@ -39,6 +39,8 @@ type Server struct {
 	// RateLimiter counts the requests that change data, per client.
 	RateLimiter *RateLimiter
 
+	oidc oidcClient
+
 	handler http.Handler
 }
 
@@ -150,6 +152,8 @@ func (s *Server) routes() http.Handler {
 	rt.handle(page, pattern("/_login"), api(s.loginPage))
 	rt.handle(page, pattern("/_logout"), api(s.logoutPage))
 	rt.handle(page, pattern("/_share/{token}"), api(s.sharedDocPage))
+	rt.handle(page, pattern(oidcLoginPath), api(s.oidcLogin))
+	rt.handle(page, pattern(oidcCallbackPath), api(s.oidcCallback))
 
 	rt.handle(page, pattern("/_admin"), api(s.adminPage))
 	rt.handle(page, pattern("/_users"), api(s.usersPage))

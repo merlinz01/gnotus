@@ -30,6 +30,11 @@ Lists are given in JSON, like `["png", "pdf"]`.
 | `GNOTUS_MAX_ICON_SIZE`                      | `524288`                    | The largest site icon, in bytes (512 KB)                                                                                                                                                |
 | `GNOTUS_ALLOWED_ICON_EXTENSIONS`            | `svg` and images            | The file extensions a site icon can have                                                                                                                                                |
 | `GNOTUS_DISABLE_SEARCH`                     | `false`                     | Turn off search                                                                                                                                                                         |
+| `GNOTUS_OIDC_ISSUER`                        |                             | The URL of the OpenID Connect provider, which turns on [single sign-on](#single-sign-on)                                                                                                |
+| `GNOTUS_OIDC_CLIENT_ID`                     |                             | The client ID Gnotus has at the provider                                                                                                                                                |
+| `GNOTUS_OIDC_CLIENT_SECRET`                 |                             | The client secret, unless the provider has Gnotus as a public client                                                                                                                    |
+| `GNOTUS_OIDC_NAME`                          | `SSO`                       | The provider's name on the login button, like "Log in with SSO"                                                                                                                         |
+| `GNOTUS_OIDC_USERNAME_CLAIM`                | `preferred_username`        | The claim of the ID token that has the username to log in as; with `email`, the address must be verified                                                                                |
 | `GNOTUS_RUN_AS_USER`                        |                             | When started as root, give this user the database and uploads, then switch to it. The Docker image sets it to `nonroot`                                                                 |
 
 `compose.yml` sets the database and uploads paths under `/data`, `GNOTUS_TRUST_PROXY_HEADERS`,
@@ -38,3 +43,25 @@ Settings can also be given in a `.env` file in the server's working directory,
 or as files named after them in the directories listed in `GNOTUS_SECRETS_DIR`,
 like [Docker secrets](https://docs.docker.com/compose/how-tos/use-secrets/) in `/run/secrets`.
 Environment variables take precedence over the `.env` file, which takes precedence over the secrets.
+
+## Single sign-on
+
+Users can log in with an [OpenID Connect](https://openid.net/developers/how-connect-works/) provider,
+like Authentik, Keycloak, Microsoft Entra ID or Google, as well as with their password.
+
+1. At the provider, add Gnotus as an application, with `https://<your site>/_oidc/callback` as its redirect URI.
+   `GNOTUS_BASE_URL` must be the site's URL for this to match.
+2. Set `GNOTUS_OIDC_ISSUER`, `GNOTUS_OIDC_CLIENT_ID` and `GNOTUS_OIDC_CLIENT_SECRET`,
+   and `GNOTUS_OIDC_NAME` to the name to show on the login button.
+   The issuer URL must use HTTPS, except on `localhost`.
+3. Create the users in Gnotus, with the usernames they have at the provider.
+
+Single sign-on doesn't create accounts: the first time someone logs in with it,
+Gnotus finds the user whose username is the value of the `GNOTUS_OIDC_USERNAME_CLAIM` claim,
+and links them to the provider's account.
+After that, they're found by the link, so either username can change.
+Admins can still set a password for them, and deactivating or deleting them works as usual.
+
+Because the first login is matched by username, choose a claim that people can't change themselves
+at the provider, like the username in Authentik or Keycloak if users can't edit it.
+With `email`, Gnotus only uses addresses that the provider says are verified.

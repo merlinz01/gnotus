@@ -68,3 +68,23 @@ func TestShortSecretKeys(t *testing.T) {
 		}
 	}
 }
+
+func TestOIDCSettings(t *testing.T) {
+	for _, tc := range []struct {
+		issuer, clientID string
+		ok               bool
+	}{
+		{"https://auth.example.com", "id", true},
+		{"http://localhost:9000", "id", true},
+		{"http://127.0.0.1:9000", "id", true},
+		{"http://auth.example.com", "id", false},
+		{"auth.example.com", "id", false},
+		{"https://auth.example.com", "", false},
+	} {
+		s := Defaults()
+		s.OIDCIssuer, s.OIDCClientID = tc.issuer, tc.clientID
+		if err := s.Validate(); (err == nil) != tc.ok {
+			t.Errorf("%q, %q: %v", tc.issuer, tc.clientID, err)
+		}
+	}
+}

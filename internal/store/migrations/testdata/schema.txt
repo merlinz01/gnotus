@@ -45,6 +45,15 @@ table gnotus_migrations
   column version INTEGER NOT NULL PRIMARY KEY
   column name VARCHAR(255) NOT NULL
   column applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+table oidc_identities
+  column id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT
+  column user_id INT NOT NULL
+  column issuer VARCHAR(255) NOT NULL
+  column subject VARCHAR(255) NOT NULL
+  column created_at TIMESTAMP NOT NULL
+  unique index (automatic) (issuer, subject) origin=u partial=0
+  unique index (automatic) (user_id, issuer) origin=u partial=0
+  foreign key user_id -> users(id) ON UPDATE NO ACTION ON DELETE CASCADE
 table revisions
   column id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT
   column markdown TEXT NOT NULL

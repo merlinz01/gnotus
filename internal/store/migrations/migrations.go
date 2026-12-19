@@ -46,6 +46,7 @@ var All = []Migration{
 	{Version: 19, Name: "drop_aerich", Up: execSQL(m19SQL)},
 	{Version: 20, Name: "search", Up: m20},
 	{Version: 21, Name: "session_version", Up: execSQL(m21SQL)},
+	{Version: 22, Name: "oidc_identities", Up: execSQL(m22SQL)},
 }
 
 // Timestamps are stored as text like "2025-06-14 22:50:45.397159+00:00".

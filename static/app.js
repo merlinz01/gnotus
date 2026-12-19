@@ -245,6 +245,7 @@ function shouldIntercept(link) {
   if (link.hasAttribute('download')) return false
   const url = new URL(link.href)
   if (url.origin !== location.origin) return false
+  if (url.pathname.startsWith('/_oidc/')) return false
   return !url.pathname.startsWith('/api/') && !url.pathname.endsWith('.md')
 }
 

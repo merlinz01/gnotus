@@ -9,6 +9,10 @@
     <input type="hidden" name="next" value="{{ .next }}">
     <div class="card-body">
       <h2 class="card-title page-heading">Log in</h2>
+      {{- if .oidc_name }}
+      <a class="btn btn-primary auth-sso" href="/_oidc/login?next={{ .next }}">Log in with {{ .oidc_name }}</a>
+      <div class="divider auth-divider">or</div>
+      {{- end }}
       <fieldset class="fieldset">
         <label class="label" for="login-username">Username</label>
         <input

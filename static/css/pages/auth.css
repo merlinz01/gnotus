@@ -18,6 +18,15 @@
   justify-content: flex-end;
 }
 
+.auth-sso {
+  width: 100%;
+}
+
+.auth-divider {
+  gap: 1rem;
+  margin-block: 0.25rem;
+}
+
 .auth-submit {
   width: 6.25rem;
 }
