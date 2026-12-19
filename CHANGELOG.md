@@ -20,6 +20,14 @@ and Gnotus follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `GNOTUS_TRUST_PROXY_HEADERS=true`, which the new `compose.yml` sets. If you run Gnotus behind
   a reverse proxy, add that setting to the `gnotus` service's `environment` in your `compose.yml`,
   or all requests will be rate limited together as coming from the proxy.
+- The server no longer runs as root in the Docker image. It starts as root, gives the `gnotus`
+  user (uid 10001) the database, the database's directory and the uploads, then switches to it,
+  so existing data keeps working; commands run with `docker compose exec` switch too.
+  The image sets the user with the new `GNOTUS_RUN_AS_USER` setting; set it to empty to keep
+  running as root, and remove the `cap_drop` from `compose.yml`.
+  The files in `data` other than Caddy's are then owned by uid 10001 on the host.
+  `compose.yml` also makes the container's filesystem read-only apart from `/data` and `/tmp`,
+  drops the capabilities the server doesn't need, and stops it gaining privileges.
 
 ## [0.2.0] - 2026-12-19
 

@@ -75,6 +75,10 @@ type Settings struct {
 	AllowedIconExtensions []string `env:"ALLOWED_ICON_EXTENSIONS"`
 	MaxIconSize           int64    `env:"MAX_ICON_SIZE"`
 
+	// When started as root, give this user the database and uploads, then
+	// switch to it. The Docker image sets it to gnotus.
+	RunAsUser string `env:"RUN_AS_USER"`
+
 	// Development: serve the templates and static files from this directory
 	// (the repository root) instead of the embedded copies, reloading changes
 	DevDir string `env:"DEV_DIR"`

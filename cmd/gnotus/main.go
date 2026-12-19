@@ -91,6 +91,9 @@ func setup() (*config.Settings, *store.DB, error) {
 		return nil, nil, fmt.Errorf("loading settings: %w", err)
 	}
 	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: settings.SlogLevel()})))
+	if err := dropRoot(settings); err != nil {
+		return nil, nil, err
+	}
 	path, err := settings.SQLitePath()
 	if err != nil {
 		return nil, nil, err
