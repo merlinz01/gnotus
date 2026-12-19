@@ -152,7 +152,7 @@ func (s *Server) updateDoc(w http.ResponseWriter, r *http.Request) error {
 	if _, err := pathInt(r, "doc_id"); err != nil {
 		p.errs = append(p.errs, err.(validationErrors)...)
 	}
-	body := readJSON(r, p)
+	body := readJSONLimit(r, p, maxDocJSONBody)
 	parentID := body.OptInt("parent_id")
 	title := body.OptString("title", 0, 0)
 	slug := body.OptString("slug", 0, 0)
@@ -365,7 +365,7 @@ func (s *Server) previewDoc(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	p := &params{}
-	source := readJSON(r, p).String("markdown", 0, 0)
+	source := readJSONLimit(r, p, maxDocJSONBody).String("markdown", 0, 0)
 	if err := p.err(); err != nil {
 		return err
 	}

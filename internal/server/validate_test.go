@@ -66,6 +66,23 @@ func TestJSONBodyNeedsContentType(t *testing.T) {
 	}
 }
 
+// Test that JSON bodies are limited to 64 KB, except those with a document's Markdown.
+func TestJSONBodySizeLimit(t *testing.T) {
+	env := newTestEnv(t)
+	home := env.createHome()
+	c := env.client().loginAs(env.admin())
+	json := withHeader("Content-Type", "application/json")
+	large := `{"query": "` + strings.Repeat("a", maxJSONBody) + `"}`
+	resp := env.client().post("/api/docs/search", large, json).expectStatus(http.StatusUnprocessableEntity)
+	if want := "the request body must be at most 64 KB"; resp.Detail() != want {
+		t.Fatalf("detail is %q", resp.Detail())
+	}
+	markdown := strings.Repeat("a", 1<<20)
+	c.post("/api/docs/preview", map[string]any{"markdown": markdown}).expectStatus(http.StatusOK)
+	c.put("/api/docs/"+strconv.FormatInt(home.ID, 10), map[string]any{"markdown": markdown}).
+		expectStatus(http.StatusOK)
+}
+
 // Test that the errors don't repeat what was sent, like a password.
 func TestValidationErrorsDontRepeatInput(t *testing.T) {
 	env := newTestEnv(t)

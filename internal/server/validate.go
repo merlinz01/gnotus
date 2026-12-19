@@ -247,14 +247,30 @@ func joinChoices(choices []string) string {
 // scripts can only with permission from a CORS preflight request, so requests
 // that don't need the CSRF token, like logging in, can't be forged.
 func readJSON(r *http.Request, p *params) *fields {
+	return readJSONLimit(r, p, maxJSONBody)
+}
+
+const (
+	// The largest JSON body most requests can have
+	maxJSONBody = 64 << 10
+	// The largest JSON body of requests with a document's Markdown
+	maxDocJSONBody = 32 << 20
+)
+
+// readJSONLimit reads a JSON object of at most maxSize bytes from the request body.
+func readJSONLimit(r *http.Request, p *params, maxSize int64) *fields {
 	f := &fields{p: p, values: map[string]value{}, invalid: true}
 	if t, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || t != "application/json" {
 		p.add("", "the request body must be JSON, sent with Content-Type: application/json")
 		return f
 	}
-	data, err := io.ReadAll(io.LimitReader(r.Body, 32<<20))
+	data, err := io.ReadAll(io.LimitReader(r.Body, maxSize+1))
 	if err != nil {
 		return f.bodyError()
+	}
+	if int64(len(data)) > maxSize {
+		p.add("", fmt.Sprintf("the request body must be at most %d KB", maxSize>>10))
+		return f
 	}
 	var raw map[string]json.RawMessage
 	if err := json.Unmarshal(data, &raw); err != nil || raw == nil {
