@@ -126,6 +126,42 @@ func TestUpdateUser(t *testing.T) {
 	}
 }
 
+// Test that the only active admin can't be demoted, deactivated or deleted,
+// which would leave no one able to manage the users.
+func TestKeepAnActiveAdmin(t *testing.T) {
+	env := newTestEnv(t)
+	admin := env.admin()
+	c := env.client().loginAs(admin)
+	path := fmt.Sprintf("/api/users/%d", admin.ID)
+	for body, detail := range map[string]string{
+		`{"role": 1}`:          "Cannot change the role of the only active admin",
+		`{"is_active": false}`: "Cannot deactivate the only active admin",
+	} {
+		resp := c.put(path, body, withHeader("Content-Type", "application/json")).
+			expectStatus(http.StatusBadRequest)
+		usersExpectDetail(t, resp, detail)
+	}
+	usersExpectDetail(t, c.delete(path).expectStatus(http.StatusBadRequest),
+		"Cannot delete the only active admin")
+	// Other changes to the admin are allowed
+	c.put(path, map[string]any{"username": "boss", "role": store.RoleAdmin, "is_active": true}).
+		expectStatus(http.StatusOK)
+
+	// An inactive admin doesn't count
+	other := env.createUser("other", "", store.RoleAdmin)
+	c.put(fmt.Sprintf("/api/users/%d", other.ID), map[string]any{"is_active": false}).
+		expectStatus(http.StatusOK)
+	c.delete(path).expectStatus(http.StatusBadRequest)
+
+	// With another active admin, the admin can demote themselves
+	c.put(fmt.Sprintf("/api/users/%d", other.ID), map[string]any{"is_active": true}).
+		expectStatus(http.StatusOK)
+	c.put(path, map[string]any{"role": store.RoleUser}).expectStatus(http.StatusOK)
+	if u := env.reloadUser(admin.ID); u.Role != store.RoleUser || u.Username != "boss" {
+		t.Fatalf("user %+v", u)
+	}
+}
+
 func TestUpdateUserUnauthorized(t *testing.T) {
 	env := newTestEnv(t)
 	user := env.user()

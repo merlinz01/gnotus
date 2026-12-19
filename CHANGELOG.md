@@ -21,6 +21,8 @@ and Gnotus follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   `{"detail": "parent_id: must be an integer"}`, in place of a list of objects in Pydantic's format,
   and no longer repeat the values sent. JSON values must have the right type:
   numbers in strings like `"5"` and booleans like `1` or `"yes"` are no longer accepted.
+- The only active admin can't be deleted, deactivated or made a non-admin,
+  so there's always someone who can manage the users and settings.
 
 ### Removed
 

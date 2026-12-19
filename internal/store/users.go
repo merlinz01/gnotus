@@ -109,6 +109,14 @@ func (db *DB) CountUsers(ctx context.Context) (int, error) {
 	return n, err
 }
 
+// OtherActiveAdmins counts the active admins other than the user.
+func (db *DB) OtherActiveAdmins(ctx context.Context, excludeID int64) (int, error) {
+	var n int
+	err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM "users" WHERE "role" = ? AND "is_active" AND "id" != ?`,
+		RoleAdmin, excludeID).Scan(&n)
+	return n, err
+}
+
 // ListUsers lists users by username. A negative limit lists all.
 func (db *DB) ListUsers(ctx context.Context, offset, limit int) ([]*User, error) {
 	rows, err := db.QueryContext(ctx,
