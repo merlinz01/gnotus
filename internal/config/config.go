@@ -62,10 +62,7 @@ type Settings struct {
 	RateLimitWindow   int `env:"RATE_LIMIT_WINDOW"` // seconds
 
 	// Indexing
-	DisableSearch        bool   `env:"DISABLE_SEARCH"`
-	MeilisearchURL       string `env:"MEILISEARCH_URL"`
-	MeilisearchAPIKey    string `env:"MEILISEARCH_API_KEY"`
-	MeilisearchIndexName string `env:"MEILISEARCH_INDEX_NAME"`
+	DisableSearch bool `env:"DISABLE_SEARCH"`
 
 	// Uploads
 	UploadsDir                      string   `env:"UPLOADS_DIR"`
@@ -101,9 +98,6 @@ func Defaults() *Settings {
 		CSRFCookieSameSite:      "strict",
 		RateLimitRequests:       60,
 		RateLimitWindow:         60,
-		MeilisearchURL:          "http://localhost:7700",
-		MeilisearchAPIKey:       "changeme",
-		MeilisearchIndexName:    "docs",
 		UploadsDir:              "./uploads",
 		MaxUploadSize:           10 * 1024 * 1024, // 10 MB
 		MaxUploadFilenameLength: 64,
@@ -150,6 +144,12 @@ func Load() (*Settings, error) {
 	if _, ok := values[prefix+"CONFIG_FILE"]; ok {
 		slog.Warn("Config files are no longer supported, so GNOTUS_CONFIG_FILE is ignored. " +
 			"Set the settings as GNOTUS_* environment variables instead.")
+	}
+	for name := range values {
+		if strings.HasPrefix(name, prefix+"MEILISEARCH_") {
+			slog.Warn("Meilisearch is no longer used, as the documents are indexed in the database, so " +
+				name + " is ignored. The Meilisearch service and its data can be removed.")
+		}
 	}
 	s := Defaults()
 	if err := s.apply(values); err != nil {

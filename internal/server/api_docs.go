@@ -1,8 +1,6 @@
 package server
 
 import (
-	"context"
-	"fmt"
 	"log/slog"
 	"net/http"
 	"regexp"
@@ -140,7 +138,6 @@ func (s *Server) createDoc(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	s.invalidateDocTrees()
-	s.indexDocs(ctx, doc)
 	slog.Info("Document created", "title", doc.Title, "user", user.Username)
 	writeJSON(w, http.StatusCreated, newDocResponse(doc))
 	return nil
@@ -242,15 +239,6 @@ func (s *Server) updateDoc(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	s.invalidateDocTrees()
-	s.indexDocs(ctx, doc)
-	// The descendants' URL paths changed too
-	if needsURLPathUpdate && !s.settings.DisableSearch {
-		descendants, err := s.db.Descendants(ctx, doc.ID)
-		if err != nil {
-			slog.Error("Getting descendants to index failed", "error", err)
-		}
-		s.indexDocs(ctx, descendants...)
-	}
 	slog.Info("Document updated", "title", doc.Title, "user", user.Username)
 	writeJSON(w, http.StatusOK, newDocResponse(doc))
 	return nil
@@ -341,7 +329,6 @@ func (s *Server) restoreRevision(w http.ResponseWriter, r *http.Request) error {
 	if err := s.db.UpdateDoc(r.Context(), doc, store.UpdateDocOptions{SaveRevision: true}); err != nil {
 		return err
 	}
-	s.indexDocs(r.Context(), doc)
 	slog.Info("Document restored", "title", doc.Title, "revision", revisionID, "user", user.Username)
 	w.WriteHeader(http.StatusNoContent)
 	return nil
@@ -362,18 +349,10 @@ func (s *Server) deleteDoc(w http.ResponseWriter, r *http.Request) error {
 	if !user.CanEdit() {
 		return errorf(http.StatusForbidden, "You do not have permission to delete this document")
 	}
-	descendants, err := s.db.Descendants(r.Context(), doc.ID)
-	if err != nil {
-		return err
-	}
 	if err := s.db.DeleteDoc(r.Context(), doc.ID); err != nil {
 		return err
 	}
 	s.invalidateDocTrees()
-	// The descendants are deleted with the document
-	for _, d := range append(descendants, doc) {
-		s.unindexDoc(r.Context(), d.ID)
-	}
 	slog.Info("Document deleted", "title", doc.Title, "user", user.Username)
 	w.WriteHeader(http.StatusNoContent)
 	return nil
@@ -419,7 +398,7 @@ func (s *Server) searchDocs(w http.ResponseWriter, r *http.Request) error {
 	results, err := s.search.Search(r.Context(), query, user == nil)
 	if err != nil {
 		slog.Error("Search failed", "error", err)
-		return errorf(http.StatusBadGateway, "Search failed: %v", err)
+		return errorf(http.StatusInternalServerError, "Search failed: %v", err)
 	}
 	username := "anonymous"
 	if user != nil {
@@ -430,7 +409,7 @@ func (s *Server) searchDocs(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
-// reindexDocs rebuilds the search index from all documents.
+// reindexDocs rebuilds the search index from the documents.
 func (s *Server) reindexDocs(w http.ResponseWriter, r *http.Request) error {
 	user, err := s.loggedInUser(w, r)
 	if err != nil {
@@ -442,27 +421,12 @@ func (s *Server) reindexDocs(w http.ResponseWriter, r *http.Request) error {
 	if s.settings.DisableSearch {
 		return errorf(http.StatusServiceUnavailable, "Search functionality is disabled")
 	}
-	indexed, err := s.Reindex(r.Context())
+	indexed, err := s.search.Rebuild(r.Context())
 	if err != nil {
 		slog.Error("Rebuilding the search index failed", "error", err)
-		return errorf(http.StatusBadGateway, "Failed to rebuild the search index: %v", err)
+		return errorf(http.StatusInternalServerError, "Failed to rebuild the search index: %v", err)
 	}
 	slog.Info("Search index rebuilt", "documents", indexed, "user", user.Username)
 	writeJSON(w, http.StatusOK, map[string]int{"indexed": indexed})
 	return nil
-}
-
-// Reindex replaces the search index with all documents, returning the number indexed.
-func (s *Server) Reindex(ctx context.Context) (int, error) {
-	if err := s.search.CreateOrUpdateIndex(ctx); err != nil {
-		return 0, err
-	}
-	docs, err := s.db.AllDocs(ctx, false)
-	if err != nil {
-		return 0, err
-	}
-	if err := s.search.ReplaceAll(ctx, docs); err != nil {
-		return 0, fmt.Errorf("indexing documents: %w", err)
-	}
-	return len(docs), nil
 }

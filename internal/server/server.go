@@ -2,11 +2,9 @@
 package server
 
 import (
-	"context"
 	"embed"
 	"fmt"
 	"io/fs"
-	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -25,7 +23,7 @@ var embeddedTemplates embed.FS
 type Server struct {
 	settings *config.Settings
 	db       *store.DB
-	search   *search.Client
+	search   *search.Index
 
 	sessionSigner *signer.Signer
 	csrfSigner    *signer.Signer
@@ -49,7 +47,7 @@ func New(settings *config.Settings, db *store.DB) (*Server, error) {
 	s := &Server{
 		settings:      settings,
 		db:            db,
-		search:        search.New(settings.MeilisearchURL, settings.MeilisearchAPIKey, settings.MeilisearchIndexName),
+		search:        search.New(db.DB),
 		sessionSigner: signer.New(settings.SessionSecretKey, "itsdangerous.Signer"),
 		csrfSigner:    signer.New(settings.CSRFSecretKey, "csrftoken"),
 		assets:        assetCache{assets: map[string]*staticAsset{}},
@@ -200,24 +198,4 @@ func cutPrefixSuffix(s, prefix, suffix string) (string, bool) {
 		return "", false
 	}
 	return s[len(prefix) : len(s)-len(suffix)], true
-}
-
-// Indexing errors are logged rather than failing the request, since the
-// change is saved and the index can be rebuilt.
-func (s *Server) indexDocs(ctx context.Context, docs ...*store.Doc) {
-	if s.settings.DisableSearch || len(docs) == 0 {
-		return
-	}
-	if err := s.search.IndexDocs(ctx, docs...); err != nil {
-		slog.Error("Indexing documents failed", "error", err)
-	}
-}
-
-func (s *Server) unindexDoc(ctx context.Context, id int64) {
-	if s.settings.DisableSearch {
-		return
-	}
-	if err := s.search.DeleteDoc(ctx, id); err != nil {
-		slog.Error("Removing a document from the search index failed", "id", id, "error", err)
-	}
 }

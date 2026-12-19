@@ -42,7 +42,7 @@ for both public and internal documentation.
 - Automatic table of contents generation
 - Document history with the ability to revert to previous versions
 - Public and private documents
-- Full-text search, including in private documents
+- Built-in full-text search that tolerates typos, including in private documents
 - In-app user management with various user roles
 
 ## Deployment
@@ -74,7 +74,7 @@ The recommended way to install Gnotus is with Docker Compose.
    # GNOTUS_BASE_URL is the base URL of your Gnotus instance.
    # If you are serving Gnotus on a public domain, set this to your domain name.
    GNOTUS_BASE_URL=https://my.domain.com
-   # The secret key for the backend and search services.
+   # The secret key for the backend.
    # This must be changed to a long, securely generated random string,
    # for example the output of `openssl rand -base64 32`.
    SECRET_KEY=your-secret-key
@@ -107,8 +107,6 @@ The recommended way to install Gnotus is with Docker Compose.
    You can now access the Gnotus application at `http://localhost` (or your configured domain if you set it up for public access).
 
    You can log in with the admin user you just created.
-   Then go to **Administration > Search Index** and click **Rebuild Index** to set up the search index.
-   Do the same after restoring a backup, or if search results are missing or out of date.
 
 1. (Optional) **Configure IPv6**
 
@@ -237,9 +235,8 @@ docker compose -f compose.dev.yml up --build
 # Add the `-d` flag to run in the background
 ```
 
-This will start the backend and the search service in development mode.
+This will start the backend in development mode.
 On startup, the backend applies any pending database migrations.
-To index the documents for search, go to **Administration > Search Index** and click **Rebuild Index**.
 The app will be available at `http://localhost:5173`.
 Changes to the templates, styles and scripts are picked up on the next page load;
 after changing Go code, restart the backend with `docker compose -f compose.dev.yml restart backend`.
@@ -265,25 +262,6 @@ docker compose -f compose.dev.yml exec backend go run ./cmd/gnotus <command>
    For local development over HTTP, set `GNOTUS_SESSION_HTTPS_ONLY=false` and `GNOTUS_SESSION_COOKIE=session`,
    and set `GNOTUS_DEV_DIR=.` to serve the templates, styles and scripts from the project directory,
    picking up changes without rebuilding.
-
-1. **(Optional) Start Meilisearch**
-
-   If you want to test the full-text search functionality, you can run Meilisearch in a Docker container.
-   This is optional, as Gnotus can run without it with the `GNOTUS_DISABLE_SEARCH` environment variable set to `true`.
-   Note that disabling search will prevent you from using the search functionality in the app
-   and will cause the search index to become out of sync with the documents if previously indexed.
-
-   ```bash
-   docker run -d --name meilisearch -p 7700:7700 getmeili/meilisearch:v1.15
-   ```
-
-   Make sure to set the `GNOTUS_MEILISEARCH_URL` and `GNOTUS_MEILISEARCH_API_KEY` environment variables to connect to Meilisearch.
-
-   To index all documents in Meilisearch, go to **Administration > Search Index** in the app, or use the following command:
-
-   ```bash
-   go run ./cmd/gnotus index
-   ```
 
 1. **Run the server**
 
@@ -323,7 +301,8 @@ The server serves both the API (under `/api`) and the pages:
 - `internal/store/` keeps the data in SQLite; its `migrations/` subfolder has the schema migrations,
   starting with ports of the Python version's aerich migrations.
 - `internal/markdown/` renders the documents' Markdown to sanitized HTML.
-- `internal/search/` indexes and searches the documents with Meilisearch.
+- `internal/search/` searches the documents with SQLite's full-text search.
+  The index is kept up to date by triggers on the documents table.
 - `static/app.js` swaps the page partials into the page when navigating,
   caches them for instant repeat visits, and implements the interactive parts of the pages.
   It is served as-is, without a build step.

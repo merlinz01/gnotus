@@ -7,6 +7,15 @@ and Gnotus follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Search uses an index in the database in place of Meilisearch. Documents are indexed in the
+  same transaction that changes them, so the index no longer needs rebuilding after setup,
+  upgrades or restoring a backup. Searches still allow typos in longer words.
+  The `GNOTUS_MEILISEARCH_*` settings are ignored, with a warning.
+  To clean up, remove the `search` service and the `GNOTUS_MEILISEARCH_*` settings
+  from `compose.yml`, and delete `data/meilisearch`.
+
 ## [0.1.0] - 2026-12-19
 
 The first versioned release.

@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/merlinz01/gnotus/internal/config"
 	"github.com/merlinz01/gnotus/internal/store"
 )
 
@@ -442,16 +443,49 @@ func TestDeleteHomePageForbidden(t *testing.T) {
 }
 
 func TestSearchDocsWithShortQuery(t *testing.T) {
-	// Short queries don't use the search engine, so search can be enabled
-	// without Meilisearch.
-	env := newTestEnv(t)
+	env := newTestEnv(t, func(s *config.Settings) { s.DisableSearch = false })
 	c := env.client().loginAs(env.admin())
-	env.insertDoc(&store.Doc{Title: "Search Document 1", Slug: "search-doc-1", URLPath: "/search-doc-1",
+	env.insertDoc(&store.Doc{Title: "aa", Slug: "search-doc-1", URLPath: "/search-doc-1",
 		Markdown: "This is a test document.", HTML: "<p>This is a test document.</p>"})
-	env.settings.DisableSearch = false
-	defer func() { env.settings.DisableSearch = true }()
 	data := c.post("/api/docs/search", map[string]any{"query": "aa"}).expectStatus(http.StatusOK).Object()
 	docsExpectJSON(t, data, map[string]any{"results": []any{}, "total": float64(0)})
+}
+
+func TestSearchDocs(t *testing.T) {
+	env := newTestEnv(t, func(s *config.Settings) { s.DisableSearch = false })
+	admin := env.admin()
+	home := env.createHome()
+	public := env.insertDoc(&store.Doc{ParentID: &home.ID, Title: "Backups", Slug: "backups", Public: true,
+		Markdown: "Copy the data folder.", HTML: "<p>Copy the data folder.</p>"})
+	private := env.insertDoc(&store.Doc{ParentID: &home.ID, Title: "Secrets", Slug: "secrets",
+		Markdown: "Keep the data safe.", HTML: "<p>Keep the data safe.</p>"})
+
+	data := env.client().post("/api/docs/search", map[string]any{"query": "data"}).expectStatus(http.StatusOK).Object()
+	docsExpectJSON(t, data, map[string]any{"total": float64(1), "results": []any{map[string]any{
+		"id": float64(public.ID), "title": "Backups", "urlpath": "/backups", "public": true,
+		"text": `Copy the <em class="search-highlight">data</em> folder.`,
+	}}})
+	c := env.client().loginAs(admin)
+	data = c.post("/api/docs/search", map[string]any{"query": "data"}).expectStatus(http.StatusOK).Object()
+	if data["total"] != float64(2) {
+		t.Fatalf("results %v", data)
+	}
+
+	// Edits are searchable right away
+	c.put(fmt.Sprintf("/api/docs/%d", private.ID), map[string]any{"markdown": "Rotate the keys."}).
+		expectStatus(http.StatusOK)
+	data = c.post("/api/docs/search", map[string]any{"query": "rotate keys"}).expectStatus(http.StatusOK).Object()
+	if data["total"] != float64(1) {
+		t.Fatalf("results %v", data)
+	}
+	c.delete(fmt.Sprintf("/api/docs/%d", private.ID)).expectStatus(http.StatusNoContent)
+	data = c.post("/api/docs/search", map[string]any{"query": "rotate keys"}).expectStatus(http.StatusOK).Object()
+	if data["total"] != float64(0) {
+		t.Fatalf("results %v", data)
+	}
+
+	data = c.post("/api/docs/reindex", nil).expectStatus(http.StatusOK).Object()
+	docsExpectJSON(t, data, map[string]any{"indexed": float64(2)})
 }
 
 func TestSearchDocsDisabled(t *testing.T) {

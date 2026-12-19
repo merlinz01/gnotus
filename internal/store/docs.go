@@ -7,6 +7,8 @@ import (
 	"errors"
 	"slices"
 	"strings"
+
+	"github.com/merlinz01/gnotus/internal/markdown"
 )
 
 const docColumns = `"id", "parent_id", "title", "slug", "urlpath", "public", "subtitles", "markdown", "html",
@@ -121,10 +123,11 @@ func (db *DB) CreateDoc(ctx context.Context, d *Doc) error {
 		return err
 	}
 	res, err := db.ExecContext(ctx, `INSERT INTO "docs" ("parent_id", "title", "slug", "urlpath",
-"public", "subtitles", "markdown", "html", "summary", "updated_by_id", "order", "created_at", "updated_at")
-VALUES (`+placeholders(13)+`)`,
+"public", "subtitles", "markdown", "html", "search_text", "summary", "updated_by_id", "order",
+"created_at", "updated_at")
+VALUES (`+placeholders(14)+`)`,
 		nullInt64(d.ParentID), d.Title, d.Slug, d.URLPath, d.Public, subtitles, d.Markdown, d.HTML,
-		d.Summary, nullInt64(d.UpdatedByID), d.Order, formatTime(d.CreatedAt), formatTime(d.UpdatedAt))
+		markdown.IndexText(d.HTML), d.Summary, nullInt64(d.UpdatedByID), d.Order, formatTime(d.CreatedAt), formatTime(d.UpdatedAt))
 	if err != nil {
 		return err
 	}
@@ -144,10 +147,10 @@ func (db *DB) saveDoc(ctx context.Context, q querier, d *Doc) error {
 		return err
 	}
 	_, err = q.ExecContext(ctx, `UPDATE "docs" SET "parent_id" = ?, "title" = ?, "slug" = ?,
-"urlpath" = ?, "public" = ?, "subtitles" = ?, "markdown" = ?, "html" = ?, "summary" = ?,
-"updated_by_id" = ?, "order" = ?, "updated_at" = ? WHERE "id" = ?`,
+"urlpath" = ?, "public" = ?, "subtitles" = ?, "markdown" = ?, "html" = ?, "search_text" = ?,
+"summary" = ?, "updated_by_id" = ?, "order" = ?, "updated_at" = ? WHERE "id" = ?`,
 		nullInt64(d.ParentID), d.Title, d.Slug, d.URLPath, d.Public, subtitles, d.Markdown, d.HTML,
-		d.Summary, nullInt64(d.UpdatedByID), d.Order, formatTime(d.UpdatedAt), d.ID)
+		markdown.IndexText(d.HTML), d.Summary, nullInt64(d.UpdatedByID), d.Order, formatTime(d.UpdatedAt), d.ID)
 	return err
 }
 

@@ -13,10 +13,34 @@ table docs
   column slug VARCHAR(100) NOT NULL DEFAULT ''
   column summary TEXT
   column subtitles JSON NOT NULL DEFAULT '[]'
+  column search_text TEXT NOT NULL DEFAULT ''
   unique index (automatic) (urlpath) origin=u partial=0
   unique index uid_docs_parent__f589ab (parent_id, slug) origin=c partial=0
   foreign key parent_id -> docs(id) ON UPDATE NO ACTION ON DELETE CASCADE
   foreign key updated_by_id -> users(id) ON UPDATE NO ACTION ON DELETE SET NULL
+table docs_search
+  column title 
+  column slug 
+  column search_text 
+table docs_search_config
+  column k  NOT NULL PRIMARY KEY
+  column v 
+  unique index (automatic) (k) origin=pk partial=0
+table docs_search_data
+  column id INTEGER PRIMARY KEY
+  column block BLOB
+table docs_search_docsize
+  column id INTEGER PRIMARY KEY
+  column sz BLOB
+table docs_search_idx
+  column segid  NOT NULL PRIMARY KEY
+  column term  NOT NULL PRIMARY KEY
+  column pgno 
+  unique index (automatic) (segid, term) origin=pk partial=0
+table docs_search_vocab
+  column term 
+  column doc 
+  column cnt 
 table gnotus_migrations
   column version INTEGER NOT NULL PRIMARY KEY
   column name VARCHAR(255) NOT NULL
@@ -73,3 +97,20 @@ table users
   column role SMALLINT NOT NULL DEFAULT 1
   column is_active INT NOT NULL DEFAULT 1
   unique index (automatic) (username) origin=u partial=0
+trigger docs_search_delete on docs
+CREATE TRIGGER "docs_search_delete" AFTER DELETE ON "docs" BEGIN
+    INSERT INTO "docs_search" ("docs_search", "rowid", "title", "slug", "search_text")
+    VALUES ('delete', old."id", old."title", old."slug", old."search_text");
+END
+trigger docs_search_insert on docs
+CREATE TRIGGER "docs_search_insert" AFTER INSERT ON "docs" BEGIN
+    INSERT INTO "docs_search" ("rowid", "title", "slug", "search_text")
+    VALUES (new."id", new."title", new."slug", new."search_text");
+END
+trigger docs_search_update on docs
+CREATE TRIGGER "docs_search_update" AFTER UPDATE OF "title", "slug", "search_text" ON "docs" BEGIN
+    INSERT INTO "docs_search" ("docs_search", "rowid", "title", "slug", "search_text")
+    VALUES ('delete', old."id", old."title", old."slug", old."search_text");
+    INSERT INTO "docs_search" ("rowid", "title", "slug", "search_text")
+    VALUES (new."id", new."title", new."slug", new."search_text");
+END
