@@ -134,6 +134,8 @@ func (s *Server) settingsPage(w http.ResponseWriter, r *http.Request) error {
 	if !ok || err != nil {
 		return err
 	}
+	// So that custom CSS that breaks the page can still be fixed here
+	ctx["no_custom_css"] = true
 	return s.pageResponse(w, r, "admin/settings.html", ctx, http.StatusOK)
 }
 

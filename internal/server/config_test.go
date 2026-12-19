@@ -274,3 +274,56 @@ func TestDeleteIconForbiddenForNonAdmin(t *testing.T) {
 	c := env.client().loginAs(env.user())
 	c.delete("/api/icon").expectStatus(http.StatusForbidden)
 }
+
+func TestCustomCSS(t *testing.T) {
+	env := newTestEnv(t)
+	env.createHome()
+	c := env.client().loginAs(env.admin())
+	css := "body { color: red; }\n/* </style><script>alert(1)</script> */"
+	data := c.put("/api/config", map[string]any{"custom_css": css}).expectStatus(http.StatusOK).Object()
+	if data["custom_css"] != css {
+		t.Fatalf("custom_css %v", data["custom_css"])
+	}
+	url := customCSSPath + "?v=" + customCSSVersion(css)
+	link := `<link rel="stylesheet" href="` + url + `" id="custom-css">`
+
+	// Every page links to it, after the built-in styles
+	for _, path := range []string{"/", "/_users", "/_login"} {
+		page := c.get(path).expectStatus(http.StatusOK).Text()
+		if i := strings.Index(page, link); i < 0 || i < strings.Index(page, "gnotus.css") {
+			t.Errorf("%s doesn't link to the custom CSS after the built-in CSS", path)
+		}
+	}
+	if page := env.client().get("/?embed=1").expectStatus(http.StatusOK).Text(); !strings.Contains(page, `href="`+url+`"`) {
+		t.Error("the embedded page doesn't link to the custom CSS")
+	}
+	// Except the settings page, where it can be fixed
+	assertContains(t, c.get("/_settings").Text(), `<link rel="stylesheet" href="`+url+`" id="custom-css" disabled>`)
+
+	resp := env.client().get(url).expectStatus(http.StatusOK)
+	if resp.Text() != css || resp.Header.Get("Content-Type") != "text/css; charset=utf-8" ||
+		resp.Header.Get("Cache-Control") != "public, max-age=31536000, immutable" {
+		t.Errorf("served %q as %s, %s", resp.Text(), resp.Header.Get("Content-Type"), resp.Header.Get("Cache-Control"))
+	}
+	if cc := env.client().get(customCSSPath + "?v=old").Header.Get("Cache-Control"); cc != "no-cache" {
+		t.Errorf("old version cached with %q", cc)
+	}
+
+	// Clearing it removes the link
+	c.put("/api/config", map[string]any{"custom_css": ""}).expectStatus(http.StatusOK)
+	if strings.Contains(c.get("/").Text(), "custom-css") {
+		t.Error("still linked after clearing")
+	}
+}
+
+func TestCustomCSSLimits(t *testing.T) {
+	env := newTestEnv(t)
+	c := env.client().loginAs(env.admin())
+	// The longest allowed, even with every character escaped in the JSON
+	c.put("/api/config", map[string]any{"custom_css": strings.Repeat("\n", customCSSMaxLength)}).
+		expectStatus(http.StatusOK)
+	c.put("/api/config", map[string]any{"custom_css": strings.Repeat("a", customCSSMaxLength+1)}).
+		expectStatus(http.StatusUnprocessableEntity)
+	env.client().loginAs(env.user()).put("/api/config", map[string]any{"custom_css": "a {}"}).
+		expectStatus(http.StatusForbidden)
+}

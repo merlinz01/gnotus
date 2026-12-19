@@ -148,6 +148,7 @@ func (s *Server) routes() http.Handler {
 
 	rt.handle(page, pattern(healthPath), s.health)
 	rt.handle(page, pattern("/_static/{name}"), api(s.staticFile))
+	rt.handle(page, pattern(customCSSPath), api(s.customCSS))
 	rt.handle(page, pattern("/_partial/sidebar"), api(s.sidebarPartial))
 	rt.handle(page, pattern("/_login"), api(s.loginPage))
 	rt.handle(page, pattern("/_logout"), api(s.logoutPage))

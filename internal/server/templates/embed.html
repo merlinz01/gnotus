@@ -15,6 +15,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" href="/api/icon">
     <link rel="stylesheet" href="{{ static_url "gnotus.css" }}">
+    {{- with .custom_css_url }}
+    <link rel="stylesheet" href="{{ . }}">
+    {{- end }}
     <script src="{{ static_url "theme.js" }}"></script>
     <script type="module" src="{{ static_url "embed.js" }}"></script>
     {{ .head_meta }}

@@ -29,7 +29,7 @@
 {{- end }}
 
 {{ define "main" -}}
-<div class="admin-page" data-scroll>
+<div class="admin-page" data-scroll data-no-custom-css>
   {{ template "admin/breadcrumbs.html" "Settings" }}
   <div class="card admin-panel">
     <div class="card-body">
@@ -73,6 +73,23 @@
           {{ template "color_field" (dict "name" "primary_color_dark" "label" "Primary Color (Dark)" "value" .config.PrimaryColorDark) }}
           {{ template "color_field" (dict "name" "secondary_color_dark" "label" "Secondary Color (Dark)" "value" .config.SecondaryColorDark) }}
         </div>
+        <fieldset class="fieldset">
+          <label class="label" for="custom-css-field">Custom CSS</label>
+          <textarea
+            id="custom-css-field"
+            name="custom_css"
+            class="textarea settings-css"
+            rows="10"
+            maxlength="100000"
+            spellcheck="false"
+            autocomplete="off"
+          >{{ .config.CustomCSS }}</textarea>
+          <p class="settings-hint">
+            Added to every page after the built-in styles, except this one, so that it can always be fixed here.
+            Document content is inside <code>.gnotus-content</code>.
+            Images and fonts must come from this site or <code>data:</code> URLs.
+          </p>
+        </fieldset>
         <div class="card-actions settings-actions">
           <button type="submit" class="btn btn-primary">
             <span class="btn-label">Save</span>

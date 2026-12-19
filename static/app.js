@@ -297,10 +297,17 @@ function applyPage(page) {
   document.head.querySelectorAll('[data-page-meta]').forEach((element) => element.remove())
   document.head.append(...page.meta)
   main.replaceChildren(...page.main.childNodes)
+  applyCustomCSS()
   localizeDates(main)
   initPage(main)
   revealInSidebar(location.pathname)
   markActiveLinks()
+}
+
+/** Turn the custom CSS off on pages that ask, so a broken stylesheet can be fixed there. */
+function applyCustomCSS() {
+  const link = document.getElementById('custom-css')
+  if (link) link.disabled = main.querySelector('[data-no-custom-css]') !== null
 }
 
 async function fetchPartial(url, etag, signal) {
@@ -1089,7 +1096,10 @@ async function saveSettings(form, submitter) {
   form.querySelector('.alert-success').hidden = true
   await whileBusy(submitter, async () => {
     try {
-      const body = { site_name: form.elements.site_name.value }
+      const body = {
+        site_name: form.elements.site_name.value,
+        custom_css: form.elements.custom_css.value,
+      }
       for (const key of Object.keys(THEME_PROPERTIES)) body[key] = form.elements[key].value
       const config = await api('/api/config', { method: 'PUT', body })
       // Apply the changes to the parts of the page that aren't reloaded
@@ -1097,11 +1107,30 @@ async function saveSettings(form, submitter) {
         document.documentElement.style.setProperty(property, config[key])
       }
       document.querySelector('.app-header-title').textContent = config.site_name
+      updateCustomCSSLink(config.custom_css)
       showSettingsResult(form, null)
     } catch (error) {
       showSettingsResult(form, error)
     }
   })
+}
+
+/** Load the saved custom CSS for the next pages, which aren't loaded from scratch. */
+function updateCustomCSSLink(css) {
+  let link = document.getElementById('custom-css')
+  if (!css) {
+    link?.remove()
+    return
+  }
+  if (!link) {
+    link = document.createElement('link')
+    link.rel = 'stylesheet'
+    link.id = 'custom-css'
+    document.querySelector('link[rel="stylesheet"]').after(link)
+  }
+  // Not the cached version
+  link.href = `/_custom.css?t=${Date.now()}`
+  applyCustomCSS()
 }
 
 /** Keep a color picker and its text field in sync. */

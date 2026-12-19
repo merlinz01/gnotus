@@ -2,6 +2,8 @@ package server
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"html/template"
 	"regexp"
@@ -18,12 +20,14 @@ type siteConfig struct {
 	PrimaryColorDark   string `json:"primary_color_dark"`
 	SecondaryColorDark string `json:"secondary_color_dark"`
 	SiteIconUploadID   *int64 `json:"site_icon_upload_id"`
+	// CSS added to every page after the built-in styles
+	CustomCSS string `json:"custom_css"`
 }
 
 // siteConfigKeys are the setting keys of the site configuration.
 var siteConfigKeys = []string{
 	"site_name", "primary_color", "secondary_color", "primary_color_dark",
-	"secondary_color_dark", "site_icon_upload_id",
+	"secondary_color_dark", "site_icon_upload_id", "custom_css",
 }
 
 // loadSiteConfig gets the site configuration, with defaults for the settings that aren't set.
@@ -46,6 +50,7 @@ func (s *Server) loadSiteConfig(ctx context.Context) (*siteConfig, error) {
 		"primary_color_dark":   &config.PrimaryColorDark,
 		"secondary_color_dark": &config.SecondaryColorDark,
 		"site_icon_upload_id":  &config.SiteIconUploadID,
+		"custom_css":           &config.CustomCSS,
 	}
 	for _, key := range siteConfigKeys {
 		if raw, ok := values[key]; ok {
@@ -87,4 +92,18 @@ func (s *Server) siteIcon(ctx context.Context) (*store.Upload, error) {
 		return nil, nil
 	}
 	return upload, err
+}
+
+// customCSSURL gets the URL of the custom CSS, with its version so browsers
+// can cache it, or "" if there's none.
+func customCSSURL(c *siteConfig) string {
+	if c.CustomCSS == "" {
+		return ""
+	}
+	return customCSSPath + "?v=" + customCSSVersion(c.CustomCSS)
+}
+
+func customCSSVersion(css string) string {
+	sum := sha256.Sum256([]byte(css))
+	return hex.EncodeToString(sum[:])[:12]
 }

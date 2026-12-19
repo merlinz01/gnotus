@@ -32,9 +32,10 @@ func (s *Server) updateConfig(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	p := &params{}
-	body := readJSON(r, p)
+	body := readJSONLimit(r, p, maxConfigJSONBody)
 	values := map[string]*string{
 		"site_name":            body.OptString("site_name", 1, 100),
+		"custom_css":           body.OptString("custom_css", 0, customCSSMaxLength),
 		"primary_color":        body.color("primary_color"),
 		"secondary_color":      body.color("secondary_color"),
 		"primary_color_dark":   body.color("primary_color_dark"),
@@ -59,6 +60,31 @@ func (s *Server) updateConfig(w http.ResponseWriter, r *http.Request) error {
 	}
 	slog.Info("Site configuration updated", "user", user.Username)
 	writeJSON(w, http.StatusOK, config)
+	return nil
+}
+
+const (
+	customCSSPath      = "/_custom.css"
+	customCSSMaxLength = 100_000
+	// Room for the custom CSS, with its characters escaped in JSON
+	maxConfigJSONBody = 512 << 10
+)
+
+// customCSS sends the custom CSS. With the current version in the URL,
+// browsers cache it until it changes.
+func (s *Server) customCSS(w http.ResponseWriter, r *http.Request) error {
+	config, err := s.loadSiteConfig(r.Context())
+	if err != nil {
+		return err
+	}
+	h := w.Header()
+	version := customCSSVersion(config.CustomCSS)
+	if r.URL.Query().Get("v") == version {
+		h.Set("Cache-Control", "public, max-age=31536000, immutable")
+	} else {
+		h.Set("Cache-Control", "no-cache")
+	}
+	serveBytes(w, r, []byte(config.CustomCSS), "text/css; charset=utf-8")
 	return nil
 }
 

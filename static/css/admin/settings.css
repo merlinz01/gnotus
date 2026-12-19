@@ -36,6 +36,13 @@
   line-height: var(--leading-xs);
 }
 
+.settings-css {
+  width: 100%;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  tab-size: 2;
+}
+
 .settings-colors {
   display: grid;
   gap: 1rem;

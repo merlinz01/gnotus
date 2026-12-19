@@ -20,6 +20,7 @@ func (s *Server) pageContext(r *http.Request, user *store.User, tree *docTree, p
 		"config":          config,
 		"site_name":       config.SiteName,
 		"theme_style":     themeStyle(config),
+		"custom_css_url":  customCSSURL(config),
 		"user":            user,
 		"is_admin":        user.IsAdmin(),
 		"can_edit":        user.CanEdit(),
