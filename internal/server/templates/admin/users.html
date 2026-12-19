@@ -43,16 +43,22 @@
               </td>
               <td class="users-actions">
                 <button class="btn btn-xs btn-secondary" data-action="edit-user">Edit</button>
-                <button class="btn btn-xs btn-accent" data-action="change-password">Password</button>
-                <button class="btn btn-xs btn-ghost" data-action="end-sessions"
-                  title="Log the user out on all their devices and browsers">
-                  <span class="btn-label">Log out</span>
+                <button
+                  class="btn btn-xs btn-ghost btn-square menu-trigger"
+                  popovertarget="user-menu-{{ .ID }}"
+                  aria-haspopup="menu"
+                  aria-expanded="false"
+                  aria-label="More actions for {{ .Username }}"
+                  title="More actions"
+                >
+                  {{ icon "ellipsis" "btn-label" }}
                   <span class="loading loading-xs btn-spinner"></span>
                 </button>
-                <button class="btn btn-xs btn-error" data-action="delete-user">
-                  <span class="btn-label">Delete</span>
-                  <span class="loading loading-xs btn-spinner"></span>
-                </button>
+                <div class="menu-popover" id="user-menu-{{ .ID }}" popover role="menu">
+                  <button role="menuitem" data-action="change-password">Change password</button>
+                  <button role="menuitem" data-action="end-sessions">Log out everywhere</button>
+                  <button role="menuitem" class="menu-popover-danger" data-action="delete-user">Delete</button>
+                </div>
               </td>
             </tr>
             {{- else }}

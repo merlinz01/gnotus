@@ -18,6 +18,7 @@
 @import './components/feedback.css';
 @import './components/navigation.css';
 @import './components/modal.css';
+@import './components/menu-popover.css';
 @import './components/drawer.css';
 @import './components/table.css';
 @import './common.css';

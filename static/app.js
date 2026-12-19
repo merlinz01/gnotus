@@ -1551,8 +1551,75 @@ document.addEventListener('click', (event) => {
   const action = button && actions[button.dataset.action]
   if (action) {
     event.preventDefault()
-    action(button)
+    // Actions in a menu get the button that opened it, which shows when they're busy
+    const menu = button.closest('.menu-popover')
+    if (menu) {
+      menu.hidePopover()
+      action(menuButton(menu))
+    } else {
+      action(button)
+    }
   }
+})
+
+/* Popover menus */
+
+/** Get the button that opens a popover menu. */
+function menuButton(menu) {
+  return document.querySelector(`[popovertarget="${menu.id}"]`)
+}
+
+/** Place an open menu below its button, or above it if there's no room below. */
+function placeMenu(menu) {
+  const button = menuButton(menu)
+  const rect = button.getBoundingClientRect()
+  const gap = 4
+  let top = rect.bottom + gap
+  if (top + menu.offsetHeight > window.innerHeight) {
+    top = rect.top - gap - menu.offsetHeight
+  }
+  menu.style.top = `${Math.max(gap, top)}px`
+  menu.style.left = `${Math.max(gap, rect.right - menu.offsetWidth)}px`
+  menu.dataset.placed = ''
+}
+
+// Toggle events don't bubble, so they're caught on the way down
+document.addEventListener(
+  'toggle',
+  (event) => {
+    const menu = event.target
+    if (!(menu instanceof HTMLElement) || !menu.matches('.menu-popover')) return
+    const open = event.newState === 'open'
+    menuButton(menu)?.setAttribute('aria-expanded', String(open))
+    if (open) {
+      placeMenu(menu)
+      menu.querySelector('[role="menuitem"]').focus()
+    } else {
+      delete menu.dataset.placed
+    }
+  },
+  true
+)
+
+// Open menus would be left behind by scrolling, so they're closed
+for (const type of ['scroll', 'resize']) {
+  window.addEventListener(
+    type,
+    () => document.querySelectorAll('.menu-popover:popover-open').forEach((m) => m.hidePopover()),
+    true
+  )
+}
+
+document.addEventListener('keydown', (event) => {
+  const menu = event.target.closest?.('.menu-popover')
+  if (!menu) return
+  const items = [...menu.querySelectorAll('[role="menuitem"]')]
+  const index = items.indexOf(event.target)
+  const targets = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: items.length - 1 }
+  const next = targets[event.key]
+  if (next === undefined) return
+  event.preventDefault()
+  items[(next + items.length) % items.length].focus()
 })
 
 /* Initialization */

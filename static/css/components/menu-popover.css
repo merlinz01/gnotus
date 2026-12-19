@@ -1,0 +1,51 @@
+/* Menus of actions that pop up from a button, using the popover attribute */
+
+@layer components {
+  .menu-popover {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    min-width: 11rem;
+    padding: 0.25rem;
+    border: var(--border-subtle);
+    border-radius: var(--radius-box);
+    background-color: var(--color-base-100);
+    color: var(--color-base-content);
+    box-shadow: var(--shadow-lg);
+  }
+
+  /* Hidden until the script has placed it under its button */
+  .menu-popover:not([data-placed]) {
+    visibility: hidden;
+  }
+
+  .menu-popover > [role='menuitem'] {
+    display: block;
+    width: 100%;
+    padding: 0.375rem 0.75rem;
+    border: 0;
+    border-radius: var(--radius-field);
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: var(--text-sm);
+    line-height: var(--leading-sm);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .menu-popover > [role='menuitem']:hover,
+  .menu-popover > [role='menuitem']:focus-visible {
+    outline: none;
+    background-color: var(--color-base-300);
+  }
+
+  .menu-popover > .menu-popover-danger {
+    color: color-mix(in oklab, var(--color-error), var(--color-base-content) 35%);
+  }
+
+  .menu-trigger svg {
+    width: 1rem;
+    height: 1rem;
+  }
+}
