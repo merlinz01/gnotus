@@ -284,23 +284,15 @@ func dumpDocs(args []string) error {
 
 func index(args []string) error {
 	_ = flag.NewFlagSet("index", flag.ExitOnError).Parse(args) // Exits on error
-	settings, db, err := setup()
+	_, db, err := setup()
 	if err != nil {
 		return err
 	}
 	defer db.Close()
-	ctx := context.Background()
-	client := search.New(settings.MeilisearchURL, settings.MeilisearchAPIKey, settings.MeilisearchIndexName)
-	if err := client.CreateOrUpdateIndex(ctx); err != nil {
-		return err
-	}
-	docs, err := db.AllDocs(ctx, false)
+	indexed, err := search.New(db.DB).Rebuild(context.Background())
 	if err != nil {
 		return err
 	}
-	if err := client.ReplaceAll(ctx, docs); err != nil {
-		return err
-	}
-	fmt.Println("Documents indexed successfully.")
+	fmt.Printf("Indexed %d documents.\n", indexed)
 	return nil
 }

@@ -102,6 +102,10 @@ func describeSchema(t *testing.T, db *sql.DB) string {
 				fmt.Fprintf(&b, "  foreign key %s -> %s(%s) ON UPDATE %s ON DELETE %s\n", v[0], v[1], v[2], v[3], v[4])
 			})
 	}
+	eachRow(t, db, `SELECT name, tbl_name, sql FROM sqlite_master WHERE type = 'trigger' ORDER BY name`,
+		nil, func(v []string) {
+			fmt.Fprintf(&b, "trigger %s on %s\n%s\n", v[0], v[1], v[2])
+		})
 	return b.String()
 }
 

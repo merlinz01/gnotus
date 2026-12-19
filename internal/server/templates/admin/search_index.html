@@ -17,9 +17,8 @@
         {{- end }}
         <div class="alert alert-error" role="alert" hidden></div>
         <p>
-          Documents are indexed for search when they are saved. Rebuild the index after setting up
-          the site, upgrading the site, restoring a backup, or when search results are missing or
-          out of date. Searches may return incomplete results while the index is rebuilt.
+          Documents are indexed for search when they change. The index only needs rebuilding if it
+          doesn't match the documents, such as after the database was changed by hand.
         </p>
         {{- with .index }}
         <dl class="search-index-stats">
@@ -27,13 +26,9 @@
           <dd><span class="badge badge-sm {{ .Badge }}">{{ .Label }}</span></dd>
           <dt>Documents</dt>
           <dd>{{ $.doc_count }}</dd>
-          {{- if .Exists }}
+          {{- if not .Error }}
           <dt>Indexed documents</dt>
           <dd>{{ .DocumentCount }}</dd>
-          {{- with .UpdatedAt }}
-          <dt>Last updated</dt>
-          <dd><time datetime="{{ isoformat . }}" data-localize="datetime">{{ format_datetime . }}</time></dd>
-          {{- end }}
           {{- end }}
         </dl>
         {{- if .Hint }}

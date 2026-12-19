@@ -4,15 +4,12 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"net/http/httptest"
 	"reflect"
 	"regexp"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/merlinz01/gnotus/internal/config"
-	"github.com/merlinz01/gnotus/internal/search"
 	"github.com/merlinz01/gnotus/internal/store"
 )
 
@@ -174,60 +171,29 @@ func TestSearchIndexPageDisabled(t *testing.T) {
 	assertNotContains(t, html, "search-index-stats")
 }
 
-// adminPagesFakeMeilisearch serves the index status from a fake Meilisearch,
-// in place of the Python test's patched get_index_status.
-func adminPagesFakeMeilisearch(t *testing.T, status search.IndexStatus) string {
-	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		switch {
-		case status.Error != "":
-			w.WriteHeader(http.StatusInternalServerError)
-			fmt.Fprintf(w, `{"message": %q, "code": "internal"}`, status.Error)
-		case !status.Exists:
-			w.WriteHeader(http.StatusNotFound)
-			fmt.Fprint(w, `{"message": "Index not found", "code": "index_not_found"}`)
-		case strings.HasSuffix(r.URL.Path, "/stats"):
-			fmt.Fprintf(w, `{"numberOfDocuments": %d, "isIndexing": %t}`, status.DocumentCount, status.IsIndexing)
-		case strings.HasSuffix(r.URL.Path, "/settings/filterable-attributes"):
-			if status.Configured {
-				fmt.Fprint(w, `["public"]`)
-			} else {
-				fmt.Fprint(w, `[]`)
-			}
-		default:
-			if status.UpdatedAt != nil {
-				fmt.Fprintf(w, `{"updatedAt": %q}`, status.UpdatedAt.Format(time.RFC3339Nano))
-			} else {
-				fmt.Fprint(w, `{"updatedAt": null}`)
-			}
-		}
-	}))
-	t.Cleanup(ts.Close)
-	return ts.URL
-}
-
 func TestSearchIndexPageStatus(t *testing.T) {
-	updated := time.Date(2026, 1, 2, 3, 4, 0, 0, time.UTC)
 	for _, tc := range []struct {
-		status      search.IndexStatus
 		label, hint string
+		// Statements that put the index in the state
+		setup []string
 	}{
-		{search.IndexStatus{Error: "Connection refused"}, "Unavailable", "Connection refused"},
-		{search.IndexStatus{}, "Not created", "been created yet"},
-		{search.IndexStatus{Exists: true, DocumentCount: 2}, "Not set up", "missing settings"},
-		{search.IndexStatus{Exists: true, Configured: true, IsIndexing: true}, "Indexing", "processing changes"},
-		{search.IndexStatus{Exists: true, Configured: true, DocumentCount: 1}, "Out of date", "number of indexed documents"},
-		{search.IndexStatus{Exists: true, Configured: true, DocumentCount: 2, UpdatedAt: &updated}, "Up to date", ""},
+		{"Up to date", "", nil},
+		// Changes made without the triggers leave the index out of date
+		{"Out of date", "doesn't match the documents", []string{
+			`DROP TRIGGER "docs_search_update"`,
+			`UPDATE "docs" SET "title" = 'Manual' WHERE "slug" = 'guide'`,
+		}},
+		{"Unavailable", "no such table", []string{`DROP TABLE "docs_search"`}},
 	} {
 		t.Run(tc.label, func(t *testing.T) {
-			meiliURL := adminPagesFakeMeilisearch(t, tc.status)
-			env := newTestEnv(t, func(s *config.Settings) {
-				s.DisableSearch = false
-				s.MeilisearchURL = meiliURL
-			})
+			env := newTestEnv(t, func(s *config.Settings) { s.DisableSearch = false })
 			adminPagesDoc(env)
-			resp := env.client().loginAs(env.admin()).get("/_search-index").expectStatus(http.StatusOK)
-			html := resp.Text()
+			for _, q := range tc.setup {
+				if _, err := env.db.Exec(q); err != nil {
+					t.Fatal(err)
+				}
+			}
+			html := env.client().loginAs(env.admin()).get("/_search-index").expectStatus(http.StatusOK).Text()
 			assertNotContains(t, html, "Search is disabled")
 			if !regexp.MustCompile(`type="submit" class="btn btn-primary"\s*>`).MatchString(html) {
 				t.Fatalf("the submit button is disabled:\n%s", html)
@@ -236,17 +202,13 @@ func TestSearchIndexPageStatus(t *testing.T) {
 			if !regexp.MustCompile(`<dt>Documents</dt>\s*<dd>2</dd>`).MatchString(html) {
 				t.Fatalf("the document count isn't 2:\n%s", html)
 			}
-			if strings.Contains(html, "<dt>Indexed documents</dt>") != tc.status.Exists {
-				t.Fatalf("indexed documents shown: %t, want %t", !tc.status.Exists, tc.status.Exists)
+			if tc.label != "Unavailable" && !regexp.MustCompile(`<dt>Indexed documents</dt>\s*<dd>2</dd>`).MatchString(html) {
+				t.Fatalf("the indexed document count isn't 2:\n%s", html)
 			}
 			if tc.hint != "" {
 				assertContains(t, html, tc.hint)
 			} else {
 				assertNotContains(t, html, "settings-hint")
-			}
-			if tc.status.UpdatedAt != nil {
-				// html/template escapes the "+" in attributes, which is equivalent in HTML
-				assertContains(t, html, `datetime="2026-01-02T03:04:00&#43;00:00"`)
 			}
 		})
 	}

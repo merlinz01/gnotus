@@ -148,19 +148,10 @@ func newIndexStatusView(status search.IndexStatus, docCount int) *indexStatusVie
 	switch {
 	case status.Error != "":
 		v.Badge, v.Label = "badge-error", "Unavailable"
-		v.Hint = "Couldn't get the status of the index from Meilisearch: " + status.Error
-	case !status.Exists:
-		v.Badge, v.Label = "badge-warning", "Not created"
-		v.Hint = "The index hasn't been created yet. Rebuild it to enable search."
-	case !status.Configured:
-		v.Badge, v.Label = "badge-warning", "Not set up"
-		v.Hint = "The index is missing settings that search relies on. Rebuild it to fix searches."
-	case status.IsIndexing:
-		v.Badge, v.Label = "badge-info", "Indexing"
-		v.Hint = "Meilisearch is processing changes to the index. Reload the page to see the result."
-	case status.DocumentCount != docCount:
+		v.Hint = "Couldn't check the index: " + status.Error
+	case !status.InSync || status.DocumentCount != docCount:
 		v.Badge, v.Label = "badge-warning", "Out of date"
-		v.Hint = "The number of indexed documents doesn't match. Rebuild the index to update it."
+		v.Hint = "The index doesn't match the documents. Rebuild it to fix searches."
 	default:
 		v.Badge, v.Label = "badge-success", "Up to date"
 	}

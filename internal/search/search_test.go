@@ -2,156 +2,274 @@ package search
 
 import (
 	"context"
-	"encoding/json"
-	"io"
-	"net/http"
-	"net/http/httptest"
+	"fmt"
 	"strings"
-	"sync"
 	"testing"
 
 	"github.com/merlinz01/gnotus/internal/store"
 )
 
-// fakeMeilisearch records requests and responds with canned responses by "METHOD path".
-type fakeMeilisearch struct {
-	mu        sync.Mutex
-	requests  []string
-	bodies    map[string]string
-	responses map[string]string
-	statuses  map[string]int
-}
-
-func newFake(t *testing.T) (*fakeMeilisearch, *Client) {
-	f := &fakeMeilisearch{bodies: map[string]string{}, responses: map[string]string{}, statuses: map[string]int{}}
-	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Authorization") != "Bearer key" {
-			w.WriteHeader(http.StatusUnauthorized)
-			return
-		}
-		key := r.Method + " " + r.URL.RequestURI()
-		body, _ := io.ReadAll(r.Body)
-		f.mu.Lock()
-		f.requests = append(f.requests, key)
-		f.bodies[key] = string(body)
-		resp, ok := f.responses[key]
-		status := f.statuses[key]
-		f.mu.Unlock()
-		if !ok {
-			resp = `{"taskUid": 1}`
-		}
-		if status == 0 {
-			status = http.StatusAccepted
-		}
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(status)
-		w.Write([]byte(resp))
-	}))
-	t.Cleanup(ts.Close)
-	return f, New(ts.URL+"/", "key", "docs")
-}
-
-func TestIndexing(t *testing.T) {
-	f, c := newFake(t)
-	ctx := context.Background()
-	if err := c.CreateOrUpdateIndex(ctx); err != nil {
-		t.Fatal(err)
-	}
-	doc := &store.Doc{ID: 5, Title: "Guide", URLPath: "/guide", HTML: "<h1>Guide</h1><p>A &amp; B</p>", Public: true}
-	if err := c.IndexDocs(ctx, doc); err != nil {
-		t.Fatal(err)
-	}
-	if err := c.DeleteDoc(ctx, 5); err != nil {
-		t.Fatal(err)
-	}
-	want := []string{
-		"POST /indexes", "PATCH /indexes/docs/settings",
-		"PUT /indexes/docs/documents?primaryKey=id", "DELETE /indexes/docs/documents/5",
-	}
-	if strings.Join(f.requests, "\n") != strings.Join(want, "\n") {
-		t.Fatalf("requests:\n%s", strings.Join(f.requests, "\n"))
-	}
-	var docs []Doc
-	if err := json.Unmarshal([]byte(f.bodies["PUT /indexes/docs/documents?primaryKey=id"]), &docs); err != nil {
-		t.Fatal(err)
-	}
-	if len(docs) != 1 || docs[0] != (Doc{ID: "5", URLPath: "/guide", Title: "Guide", Text: "Guide\nA & B", Public: true}) {
-		t.Fatalf("indexed %+v", docs)
-	}
-	var settings map[string]any
-	if err := json.Unmarshal([]byte(f.bodies["PATCH /indexes/docs/settings"]), &settings); err != nil {
-		t.Fatal(err)
-	}
-	if settings["filterableAttributes"].([]any)[0] != "public" {
-		t.Fatalf("settings %v", settings)
-	}
-}
-
-func TestReplaceAllWaitsForTask(t *testing.T) {
-	f, c := newFake(t)
-	f.responses["POST /indexes/docs/documents?primaryKey=id"] = `{"taskUid": 7}`
-	f.statuses["GET /tasks/7"] = http.StatusOK
-	f.responses["GET /tasks/7"] = `{"uid": 7, "status": "failed", "error": {"message": "bad document"}}`
-	err := c.ReplaceAll(context.Background(), []*store.Doc{{ID: 1}})
-	if err == nil || !strings.Contains(err.Error(), "bad document") {
-		t.Fatalf("unexpected error %v", err)
-	}
-	f.responses["GET /tasks/7"] = `{"uid": 7, "status": "succeeded"}`
-	if err := c.ReplaceAll(context.Background(), []*store.Doc{{ID: 1}}); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestSearch(t *testing.T) {
-	f, c := newFake(t)
-	f.statuses["POST /indexes/docs/search"] = http.StatusOK
-	f.responses["POST /indexes/docs/search"] = `{"hits": [{"id": "3", "urlpath": "/a", "public": false,
-		"_formatted": {"title": "Install <guide>", "text": "how to install & run"}},
-		{"id": "4", "urlpath": "/b", "public": true, "_formatted": {"title": "Broken highlight", "text": ""}}]}`
-	results, err := c.Search(context.Background(), "install", true)
+func newTestIndex(t *testing.T) (*store.DB, *Index) {
+	t.Helper()
+	db, err := store.Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []Result{
-		{ID: 3, URLPath: "/a", Title: `<em class="search-highlight">Install</em> &lt;guide&gt;`,
-			Text: `how to <em class="search-highlight">install</em> &amp; run`},
-		{ID: 4, URLPath: "/b", Public: true, Title: "Broken highlight"},
-	}
-	if len(results) != 2 || results[0] != want[0] || results[1] != want[1] {
-		t.Fatalf("results %+v", results)
-	}
-	var params map[string]any
-	if err := json.Unmarshal([]byte(f.bodies["POST /indexes/docs/search"]), &params); err != nil {
+	t.Cleanup(func() { db.Close() })
+	if err := db.Migrate(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if params["q"] != "install" || params["filter"].([]any)[0] != "public = true" {
-		t.Fatalf("params %v", params)
+	return db, New(db.DB)
+}
+
+func addDoc(t *testing.T, db *store.DB, parent *store.Doc, title, slug, html string, public bool) *store.Doc {
+	t.Helper()
+	ctx := context.Background()
+	if parent == nil {
+		home, err := db.HomeDoc(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		parent = home
+	}
+	d := &store.Doc{ParentID: &parent.ID, Title: title, Slug: slug, URLPath: parent.URLPath + "/" + slug,
+		HTML: html, Public: public, Subtitles: []store.Subtitle{}}
+	if parent.URLPath == "/" {
+		d.URLPath = "/" + slug
+	}
+	if err := db.CreateDoc(ctx, d); err != nil {
+		t.Fatal(err)
+	}
+	return d
+}
+
+func search(t *testing.T, x *Index, query string, publicOnly bool) []Result {
+	t.Helper()
+	results, err := x.Search(context.Background(), query, publicOnly)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return results
+}
+
+func titles(results []Result) string {
+	var titles []string
+	for _, r := range results {
+		titles = append(titles, r.Title)
+	}
+	return strings.Join(titles, " | ")
+}
+
+const em = `<em class="search-highlight">`
+
+func TestSearch(t *testing.T) {
+	db, x := newTestIndex(t)
+	guide := addDoc(t, db, nil, "Installing Gnotus", "install",
+		"<h1>Setup</h1><p>Run docker compose to set up the <b>configuration</b> &amp; data.</p>", true)
+	addDoc(t, db, nil, "Private notes", "jottings", "<p>How we install the secrets.</p>", false)
+
+	results := search(t, x, "install", true)
+	if len(results) != 1 {
+		t.Fatalf("public results: %+v", results)
+	}
+	want := Result{ID: guide.ID, URLPath: "/install", Public: true,
+		Title: em + "Installing</em> Gnotus",
+		Text:  "Setup\nRun docker compose to set up the\nconfiguration\n&amp; data."}
+	if results[0] != want {
+		t.Fatalf("got %+v\nwant %+v", results[0], want)
+	}
+
+	// The title counts more than the text
+	if got := titles(search(t, x, "install", false)); got != em+"Installing</em> Gnotus | Private notes" {
+		t.Fatalf("results %s", got)
+	}
+	// Words match the start of longer words, and all words must match
+	if got := search(t, x, "docker conf", false); len(got) != 1 ||
+		!strings.Contains(got[0].Text, em+"docker</em> compose") || !strings.Contains(got[0].Text, em+"configuration</em>") {
+		t.Fatalf("results %+v", got)
+	}
+	if got := search(t, x, "docker secrets", false); len(got) != 0 {
+		t.Fatalf("results %+v", got)
+	}
+	// Short words match only whole words, and stop words are left out
+	if got := search(t, x, "ru the", false); len(got) != 0 {
+		t.Fatalf("results %+v", got)
+	}
+	if got := search(t, x, "the and", false); len(got) != 0 {
+		t.Fatalf("results %+v", got)
+	}
+	// The slug, the last part of the URL path, is searched too
+	if got := titles(search(t, x, "jottings", false)); got != "Private notes" {
+		t.Fatalf("results %s", got)
 	}
 }
 
-func TestStatus(t *testing.T) {
-	f, c := newFake(t)
-	f.statuses["GET /indexes/docs"] = http.StatusNotFound
-	f.responses["GET /indexes/docs"] = `{"message": "Index not found", "code": "index_not_found"}`
-	if s := c.Status(context.Background()); s.Exists || s.Error != "" {
+func TestSearchQuerySyntax(t *testing.T) {
+	db, x := newTestIndex(t)
+	addDoc(t, db, nil, "Quotes", "quotes", "<p>Say NOT AND OR near</p>", true)
+	for _, q := range []string{`"say`, `say*`, `NOT say`, `say OR`, `near(say)`, `say:`, `{say}`, `-say ^`} {
+		if got := search(t, x, q, false); len(got) != 1 {
+			t.Fatalf("searching for %q: %+v", q, got)
+		}
+	}
+}
+
+func TestSearchTypos(t *testing.T) {
+	db, x := newTestIndex(t)
+	addDoc(t, db, nil, "Configuration", "config", "<p>Set the environment variables.</p>", true)
+	for q, want := range map[string]bool{
+		"configuraton":     true,  // A missing letter
+		"cnofiguration":    true,  // Swapped letters
+		"cnofiguratoin":    true,  // Two typos in a long word
+		"enviornment vari": true,  // A typo, and a prefix
+		"varaibles":        true,  // One typo in a 9-letter word
+		"vraaibles":        false, // Two typos in a 9-letter word
+		"teh":              false, // Short words aren't corrected
+		"configurations":   true,
+	} {
+		got := search(t, x, q, false)
+		if (len(got) == 1) != want {
+			t.Errorf("searching for %q: %+v", q, got)
+		}
+		if want && len(got) == 1 && !strings.Contains(got[0].Title+got[0].Text, em) {
+			t.Errorf("searching for %q didn't highlight: %+v", q, got)
+		}
+	}
+}
+
+func TestSearchHighlightsTyposInExactMatches(t *testing.T) {
+	db, x := newTestIndex(t)
+	addDoc(t, db, nil, "Private $tuff!", "private-stuff", "<p>Some stuf here.</p>", true)
+	// The slug matches exactly, and the title and text have typos of the word
+	got := search(t, x, "stuff", false)
+	if len(got) != 1 || got[0].Title != "Private $"+em+"tuff</em>!" || got[0].Text != "Some "+em+"stuf</em> here." {
+		t.Fatalf("results %+v", got)
+	}
+}
+
+func TestSearchPrefersExactMatches(t *testing.T) {
+	db, x := newTestIndex(t)
+	addDoc(t, db, nil, "Instill", "instill", "", true)
+	var last *store.Doc
+	for i := range maxResults {
+		last = addDoc(t, db, nil, fmt.Sprintf("Install %d", i), fmt.Sprintf("install-%d", i), "", true)
+	}
+	// "instill" is a typo of "install", but there are enough exact results
+	if got := search(t, x, "install", false); len(got) != maxResults || strings.Contains(titles(got), "Instill") {
+		t.Fatalf("results %s", titles(got))
+	}
+	if err := db.DeleteDoc(context.Background(), last.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := search(t, x, "install", false); len(got) != maxResults || got[maxResults-1].Title != em+"Instill</em>" {
+		t.Fatalf("results %s", titles(got))
+	}
+}
+
+func TestIndexFollowsChanges(t *testing.T) {
+	db, x := newTestIndex(t)
+	ctx := context.Background()
+	parent := addDoc(t, db, nil, "Guides", "guides", "<p>All the guides.</p>", true)
+	child := addDoc(t, db, parent, "Backups", "backups", "<p>Copy the data folder.</p>", true)
+
+	child.Title = "Restoring"
+	child.HTML = "<p>Copy the folder back.</p>"
+	if err := db.SaveDoc(ctx, child); err != nil {
+		t.Fatal(err)
+	}
+	if got := search(t, x, "backups", false); len(got) != 1 || got[0].URLPath != "/guides/backups" {
+		t.Fatalf("results %+v", got)
+	}
+	if got := titles(search(t, x, "restoring back", false)); got != em+"Restoring</em>" {
+		t.Fatalf("results %s", got)
+	}
+
+	// Only the last part of the URL path is searched, so renaming the parent
+	// changes the child's URL path but not what it matches
+	parent.Slug = "manuals"
+	if err := db.UpdateDoc(ctx, parent, store.UpdateDocOptions{UpdateURLPaths: true}); err != nil {
+		t.Fatal(err)
+	}
+	if got := titles(search(t, x, "manuals", false)); got != "Guides" {
+		t.Fatalf("results %s", got)
+	}
+	if got := search(t, x, "restoring", false); len(got) != 1 || got[0].URLPath != "/manuals/backups" {
+		t.Fatalf("results %+v", got)
+	}
+
+	// Visibility is checked when searching
+	child.Public = false
+	if err := db.SaveDoc(ctx, child); err != nil {
+		t.Fatal(err)
+	}
+	if got := search(t, x, "restoring", true); len(got) != 0 {
+		t.Fatalf("results %+v", got)
+	}
+
+	// Deleting the parent deletes the child
+	if err := db.DeleteDoc(ctx, parent.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := search(t, x, "restoring", false); len(got) != 0 {
+		t.Fatalf("results %+v", got)
+	}
+	if s := x.Status(ctx); !s.InSync || s.DocumentCount != 1 || s.Error != "" {
 		t.Fatalf("status %+v", s)
 	}
-	f.statuses["GET /indexes/docs"] = http.StatusOK
-	f.responses["GET /indexes/docs"] = `{"uid": "docs", "updatedAt": "2026-01-02T03:04:05.123Z"}`
-	f.statuses["GET /indexes/docs/stats"] = http.StatusOK
-	f.responses["GET /indexes/docs/stats"] = `{"numberOfDocuments": 12, "isIndexing": true}`
-	f.statuses["GET /indexes/docs/settings/filterable-attributes"] = http.StatusOK
-	f.responses["GET /indexes/docs/settings/filterable-attributes"] = `["public"]`
-	s := c.Status(context.Background())
-	if !s.Exists || !s.Configured || s.DocumentCount != 12 || !s.IsIndexing || s.UpdatedAt == nil {
+}
+
+func TestStatusAndRebuild(t *testing.T) {
+	db, x := newTestIndex(t)
+	ctx := context.Background()
+	addDoc(t, db, nil, "Guide", "guide", "<p>Text</p>", true)
+	if s := x.Status(ctx); !s.InSync || s.DocumentCount != 2 || s.Error != "" {
 		t.Fatalf("status %+v", s)
 	}
-	f.responses["GET /indexes/docs/settings/filterable-attributes"] = `[]`
-	if s := c.Status(context.Background()); s.Configured {
+	// Changes made without the triggers leave the index out of date
+	for _, q := range []string{
+		`DROP TRIGGER "docs_search_update"`,
+		`UPDATE "docs" SET "title" = 'Manual' WHERE "slug" = 'guide'`,
+	} {
+		if _, err := db.ExecContext(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if s := x.Status(ctx); s.InSync || s.Error != "" {
 		t.Fatalf("status %+v", s)
 	}
-	c.URL = "http://127.0.0.1:1"
-	if s := c.Status(context.Background()); s.Error == "" {
+	n, err := x.Rebuild(ctx)
+	if err != nil || n != 2 {
+		t.Fatalf("rebuilt %d: %v", n, err)
+	}
+	if s := x.Status(ctx); !s.InSync {
 		t.Fatalf("status %+v", s)
+	}
+	if got := titles(search(t, x, "manual", false)); got != em+"Manual</em>" {
+		t.Fatalf("results %s", got)
+	}
+	db.Close()
+	if s := x.Status(ctx); s.Error == "" {
+		t.Fatalf("status %+v", s)
+	}
+}
+
+func TestEditDistance(t *testing.T) {
+	for _, tc := range []struct {
+		a, b string
+		want int
+	}{
+		{"kitten", "sitting", 3},
+		{"abc", "abc", 0},
+		{"abcd", "abdc", 1},
+		{"", "abc", 3},
+		{"café", "cafe", 1},
+		{"configuration", "cnofiguratoin", 2},
+	} {
+		if got := editDistance(tc.a, tc.b, 5); got != tc.want {
+			t.Errorf("editDistance(%q, %q) = %d, want %d", tc.a, tc.b, got, tc.want)
+		}
+	}
+	if got := editDistance("kitten", "sitting", 1); got != 2 {
+		t.Errorf("limited distance is %d", got)
 	}
 }

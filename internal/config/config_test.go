@@ -28,8 +28,8 @@ func TestLoadSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.MeilisearchAPIKey != "changeme" {
-		t.Fatalf("MeilisearchAPIKey is %q", s.MeilisearchAPIKey)
+	if s.RateLimitRequests != 60 {
+		t.Fatalf("RateLimitRequests is %d", s.RateLimitRequests)
 	}
 }
 

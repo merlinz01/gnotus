@@ -1,291 +1,77 @@
-// Package search indexes documents in Meilisearch and searches them.
+// Package search searches the documents with SQLite's full-text search.
+//
+// The index is the docs_search table, which reads its text from the docs
+// table. Triggers on the docs table keep it up to date, so documents are
+// indexed in the same transaction that changes them.
 package search
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
+	"database/sql"
 	"errors"
 	"fmt"
 	"html"
-	"io"
-	"net/http"
-	"net/url"
-	"strconv"
+	"slices"
 	"strings"
-	"time"
-
-	"github.com/merlinz01/gnotus/internal/markdown"
-	"github.com/merlinz01/gnotus/internal/store"
+	"unicode"
+	"unicode/utf8"
 )
 
-// Error is an error returned by Meilisearch.
-type Error struct {
-	Status  int
-	Code    string
-	Message string
+// Index searches the documents in a database.
+type Index struct {
+	db *sql.DB
 }
 
-func (e *Error) Error() string {
-	if e.Code != "" {
-		return fmt.Sprintf("Meilisearch error %s (%d): %s", e.Code, e.Status, e.Message)
-	}
-	return fmt.Sprintf("Meilisearch error (%d): %s", e.Status, e.Message)
+// New creates an index for the database, which must be migrated.
+func New(db *sql.DB) *Index {
+	return &Index{db: db}
 }
 
-// IsCode reports whether err is a Meilisearch error with the code.
-func IsCode(err error, code string) bool {
-	var e *Error
-	return errors.As(err, &e) && e.Code == code
+// Rebuild rebuilds the index from the documents, returning the number indexed.
+// The index is kept up to date as documents change, so this is only needed if
+// it was damaged, such as by changing the database by hand.
+func (x *Index) Rebuild(ctx context.Context) (int, error) {
+	if _, err := x.db.ExecContext(ctx,
+		`INSERT INTO "docs_search" ("docs_search") VALUES ('rebuild')`); err != nil {
+		return 0, err
+	}
+	var n int
+	err := x.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM "docs_search_docsize"`).Scan(&n)
+	return n, err
 }
 
-// Client is a Meilisearch client for the documents index.
-type Client struct {
-	URL    string
-	APIKey string
-	Index  string
-	HTTP   *http.Client
-}
-
-// New creates a client.
-func New(baseURL, apiKey, index string) *Client {
-	return &Client{
-		URL:    strings.TrimRight(baseURL, "/"),
-		APIKey: apiKey,
-		Index:  index,
-		HTTP:   &http.Client{Timeout: 30 * time.Second},
-	}
-}
-
-func (c *Client) do(ctx context.Context, method, path string, body, result any) error {
-	var reader io.Reader
-	if body != nil {
-		data, err := json.Marshal(body)
-		if err != nil {
-			return err
-		}
-		reader = bytes.NewReader(data)
-	}
-	req, err := http.NewRequestWithContext(ctx, method, c.URL+path, reader)
-	if err != nil {
-		return err
-	}
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
-	}
-	if c.APIKey != "" {
-		req.Header.Set("Authorization", "Bearer "+c.APIKey)
-	}
-	resp, err := c.HTTP.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	data, err := io.ReadAll(io.LimitReader(resp.Body, 64<<20))
-	if err != nil {
-		return err
-	}
-	if resp.StatusCode >= 400 {
-		e := &Error{Status: resp.StatusCode}
-		var payload struct {
-			Message string `json:"message"`
-			Code    string `json:"code"`
-		}
-		if json.Unmarshal(data, &payload) == nil && payload.Message != "" {
-			e.Message, e.Code = payload.Message, payload.Code
-		} else {
-			e.Message = strings.TrimSpace(string(data))
-		}
-		return e
-	}
-	if result != nil {
-		return json.Unmarshal(data, result)
-	}
-	return nil
-}
-
-func (c *Client) indexPath(suffix string) string {
-	return "/indexes/" + url.PathEscape(c.Index) + suffix
-}
-
-type task struct {
-	TaskUID int64  `json:"taskUid"`
-	UID     int64  `json:"uid"`
-	Status  string `json:"status"`
-	Error   *struct {
-		Message string `json:"message"`
-		Code    string `json:"code"`
-	} `json:"error"`
-}
-
-// The settings that searches rely on.
-var indexSettings = map[string]any{
-	"searchableAttributes": []string{"title", "text", "urlpath"},
-	"displayedAttributes":  []string{"id", "title", "urlpath", "text", "public"},
-	"stopWords": []string{
-		"the", "and", "is", "to", "a", "of", "in", "for", "on", "with", "as", "that", "by",
-	},
-	"rankingRules":         []string{"typo", "words", "proximity", "attribute", "exactness"},
-	"filterableAttributes": filterableAttributes,
-	"typoTolerance": map[string]any{
-		"enabled":             true,
-		"minWordSizeForTypos": map[string]int{"oneTypo": 5, "twoTypos": 10},
-	},
-	"pagination": map[string]int{"maxTotalHits": 1000},
-}
-
-var filterableAttributes = []string{"public"}
-
-// CreateOrUpdateIndex creates the index if it doesn't exist and applies the settings.
-func (c *Client) CreateOrUpdateIndex(ctx context.Context) error {
-	// Creating an index that exists only fails the task, which isn't waited for
-	var t task
-	if err := c.do(ctx, http.MethodPost, "/indexes",
-		map[string]string{"uid": c.Index, "primaryKey": "id"}, &t); err != nil {
-		return err
-	}
-	return c.do(ctx, http.MethodPatch, c.indexPath("/settings"), indexSettings, &t)
-}
-
-// Doc is a document as stored in the index.
-type Doc struct {
-	ID      string `json:"id"`
-	URLPath string `json:"urlpath"`
-	Title   string `json:"title"`
-	Text    string `json:"text"`
-	Public  bool   `json:"public"`
-}
-
-// IndexDoc gets the representation of a document in the index.
-func IndexDoc(d *store.Doc) Doc {
-	return Doc{
-		ID:      strconv.FormatInt(d.ID, 10),
-		URLPath: d.URLPath,
-		Title:   d.Title,
-		Text:    markdown.IndexText(d.HTML),
-		Public:  d.Public,
-	}
-}
-
-// IndexDocs adds or updates documents in the index.
-func (c *Client) IndexDocs(ctx context.Context, docs ...*store.Doc) error {
-	items := make([]Doc, len(docs))
-	for i, d := range docs {
-		items[i] = IndexDoc(d)
-	}
-	var t task
-	return c.do(ctx, http.MethodPut, c.indexPath("/documents?primaryKey=id"), items, &t)
-}
-
-// DeleteDoc removes a document from the index.
-func (c *Client) DeleteDoc(ctx context.Context, id int64) error {
-	var t task
-	return c.do(ctx, http.MethodDelete,
-		c.indexPath("/documents/"+strconv.FormatInt(id, 10)), nil, &t)
-}
-
-// How long to wait for a full reindex to finish before leaving it to run on its own
-const reindexWait = 30 * time.Second
-
-// ReplaceAll replaces the contents of the index with the documents, which also
-// removes documents that were deleted while search was disabled.
-func (c *Client) ReplaceAll(ctx context.Context, docs []*store.Doc) error {
-	var t task
-	// Meilisearch processes the tasks in order, so the index is only briefly empty
-	if err := c.do(ctx, http.MethodDelete, c.indexPath("/documents"), nil, &t); err != nil {
-		return err
-	}
-	if len(docs) > 0 {
-		items := make([]Doc, len(docs))
-		for i, d := range docs {
-			items[i] = IndexDoc(d)
-		}
-		if err := c.do(ctx, http.MethodPost, c.indexPath("/documents?primaryKey=id"), items, &t); err != nil {
-			return err
-		}
-	}
-	// Wait for the last task, so failures are reported and the index status
-	// is current afterwards, unless indexing takes long
-	ctx, cancel := context.WithTimeout(ctx, reindexWait)
-	defer cancel()
-	for {
-		var status task
-		err := c.do(ctx, http.MethodGet, "/tasks/"+strconv.FormatInt(t.TaskUID, 10), nil, &status)
-		if errors.Is(err, context.DeadlineExceeded) || ctx.Err() != nil {
-			return nil
-		} else if err != nil {
-			return err
-		}
-		switch status.Status {
-		case "succeeded":
-			return nil
-		case "failed", "canceled":
-			message := "Unknown error"
-			if status.Error != nil && status.Error.Message != "" {
-				message = status.Error.Message
-			}
-			return &Error{Message: "indexing failed: " + message}
-		}
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-time.After(100 * time.Millisecond):
-		}
-	}
-}
-
-// IndexStatus is the state of the index. Error is set when Meilisearch
-// couldn't be reached or returned an error. Configured is false when the
-// index lacks the settings searches rely on, such as when it was created by
-// indexing a document before a full reindex.
+// IndexStatus is the state of the index. Error is set when the status
+// couldn't be checked. InSync is false when the index doesn't match the
+// documents.
 type IndexStatus struct {
 	Error         string
-	Exists        bool
-	Configured    bool
+	InSync        bool
 	DocumentCount int
-	IsIndexing    bool
-	UpdatedAt     *time.Time
 }
 
-// Status gets the state of the index, without returning errors.
-func (c *Client) Status(ctx context.Context) IndexStatus {
-	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
-	defer cancel()
-	var index struct {
-		UpdatedAt *time.Time `json:"updatedAt"`
-	}
-	var stats struct {
-		NumberOfDocuments int  `json:"numberOfDocuments"`
-		IsIndexing        bool `json:"isIndexing"`
-	}
-	var filterable []string
-	err := c.do(ctx, http.MethodGet, c.indexPath(""), nil, &index)
-	if err == nil {
-		err = c.do(ctx, http.MethodGet, c.indexPath("/stats"), nil, &stats)
-	}
-	if err == nil {
-		err = c.do(ctx, http.MethodGet, c.indexPath("/settings/filterable-attributes"), nil, &filterable)
-	}
-	if IsCode(err, "index_not_found") {
-		return IndexStatus{}
-	} else if err != nil {
+// Status checks the index against the documents, without returning errors.
+func (x *Index) Status(ctx context.Context) IndexStatus {
+	var status IndexStatus
+	if err := x.db.QueryRowContext(ctx,
+		`SELECT COUNT(*) FROM "docs_search_docsize"`).Scan(&status.DocumentCount); err != nil {
 		return IndexStatus{Error: err.Error()}
 	}
-	configured := true
-	for _, attr := range filterableAttributes {
-		found := false
-		for _, f := range filterable {
-			found = found || f == attr
-		}
-		configured = configured && found
+	// Compares the index with the documents, failing if they differ
+	_, err := x.db.ExecContext(ctx,
+		`INSERT INTO "docs_search" ("docs_search", "rank") VALUES ('integrity-check', 1)`)
+	if err != nil && !isCorrupt(err) {
+		return IndexStatus{Error: err.Error()}
 	}
-	return IndexStatus{
-		Exists:        true,
-		Configured:    configured,
-		DocumentCount: stats.NumberOfDocuments,
-		IsIndexing:    stats.IsIndexing,
-		UpdatedAt:     index.UpdatedAt,
-	}
+	status.InSync = err == nil
+	return status
+}
+
+// isCorrupt reports whether err is SQLite's error for an index that doesn't
+// match its content.
+func isCorrupt(err error) bool {
+	var coded interface{ Code() int }
+	// SQLITE_CORRUPT, possibly extended as SQLITE_CORRUPT_VTAB
+	return errors.As(err, &coded) && coded.Code()&0xff == 11
 }
 
 // Result is a search result, with the matches in the title and text
@@ -298,10 +84,11 @@ type Result struct {
 	Public  bool   `json:"public"`
 }
 
-// Private-use characters marking highlighted search matches
+// Private-use characters marking highlighted search matches, which
+// documents are unlikely to have.
 const (
-	highlightPre  = ""
-	highlightPost = ""
+	highlightPre  = "\ue000"
+	highlightPost = "\ue001"
 )
 
 // highlightHTML converts highlighted text to HTML, escaping the text itself.
@@ -315,56 +102,258 @@ func highlightHTML(text string) string {
 	).Replace(text)
 }
 
-// Search searches the documents, optionally only the public ones.
-func (c *Client) Search(ctx context.Context, query string, publicOnly bool) ([]Result, error) {
-	filter := []string{}
-	if publicOnly {
-		filter = append(filter, "public = true")
+// The most results a search returns
+const maxResults = 20
+
+// The most words in a result's text
+const snippetWords = 48
+
+// Words that are left out of searches, since most documents have them
+var stopWords = map[string]bool{
+	"the": true, "and": true, "is": true, "to": true, "a": true, "of": true, "in": true,
+	"for": true, "on": true, "with": true, "as": true, "that": true, "by": true,
+}
+
+// Words shorter than this only match whole words, rather than also the
+// start of longer words
+const minPrefixLength = 3
+
+// queryWords splits a query into lowercase words like the index's tokenizer,
+// without stop words or repeats.
+func queryWords(query string) []string {
+	var words []string
+	for _, w := range strings.FieldsFunc(strings.ToLower(query), func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsNumber(r)
+	}) {
+		if !stopWords[w] && !slices.Contains(words, w) {
+			words = append(words, w)
+		}
 	}
-	var response struct {
-		Hits []struct {
-			ID        json.RawMessage `json:"id"`
-			URLPath   string          `json:"urlpath"`
-			Public    bool            `json:"public"`
-			Formatted struct {
-				Title string `json:"title"`
-				Text  string `json:"text"`
-			} `json:"_formatted"`
-		} `json:"hits"`
+	return words
+}
+
+// quote makes a word a string in a full-text query, matching words that
+// start with it if it's long enough.
+func quote(word string) string {
+	q := `"` + strings.ReplaceAll(word, `"`, `""`) + `"`
+	if utf8.RuneCountInString(word) >= minPrefixLength {
+		q += "*"
 	}
-	err := c.do(ctx, http.MethodPost, c.indexPath("/search"), map[string]any{
-		"q":                     query,
-		"filter":                filter,
-		"limit":                 20,
-		"offset":                0,
-		"attributesToRetrieve":  []string{"id", "title", "urlpath", "public", "text"},
-		"attributesToCrop":      []string{"text"},
-		"cropLength":            100,
-		"cropMarker":            "...",
-		"attributesToHighlight": []string{"title", "text"},
-		"highlightPreTag":       highlightPre,
-		"highlightPostTag":      highlightPost,
-	}, &response)
+	return q
+}
+
+// Search searches the documents, optionally only the public ones. Results
+// have all of the query's words, or words starting with them. If there are
+// few of those, it adds results with words that are misspelled versions of
+// the query's words. The misspelled words are highlighted in all results.
+func (x *Index) Search(ctx context.Context, query string, publicOnly bool) ([]Result, error) {
+	words := queryWords(query)
+	if len(words) == 0 {
+		return []Result{}, nil
+	}
+	exact := make([]string, len(words))
+	for i, w := range words {
+		exact[i] = quote(w)
+	}
+	match := strings.Join(exact, " AND ")
+	ids, err := x.match(ctx, match, publicOnly, nil)
 	if err != nil {
 		return nil, err
 	}
-	results := []Result{}
-	for _, hit := range response.Hits {
-		var idText string
-		if json.Unmarshal(hit.ID, &idText) != nil {
-			idText = string(hit.ID)
+	fuzzy, err := x.fuzzyQuery(ctx, words)
+	if err != nil {
+		return nil, err
+	}
+	if fuzzy != "" {
+		// Every document with the query's words also matches the fuzzy query
+		match = fuzzy
+		if len(ids) < maxResults {
+			if ids, err = x.match(ctx, fuzzy, publicOnly, ids); err != nil {
+				return nil, err
+			}
 		}
-		id, err := strconv.ParseInt(idText, 10, 64)
-		if err != nil {
-			continue
+	}
+	return x.results(ctx, match, ids)
+}
+
+// match runs a full-text query, adding the IDs of the best matches to found,
+// up to maxResults.
+func (x *Index) match(ctx context.Context, match string, publicOnly bool, found []int64) ([]int64, error) {
+	query := `SELECT "docs"."id" FROM "docs_search" JOIN "docs" ON "docs"."id" = "docs_search"."rowid"
+WHERE "docs_search" MATCH ?`
+	if publicOnly {
+		query += ` AND "docs"."public" = 1`
+	}
+	// Matches in the title count the most, then the slug (the last part of the URL path)
+	query += ` ORDER BY bm25("docs_search", 10.0, 5.0, 1.0) LIMIT ?`
+	rows, err := x.db.QueryContext(ctx, query, match, maxResults)
+	if err != nil {
+		return nil, fmt.Errorf("searching for %s: %w", match, err)
+	}
+	defer rows.Close()
+	ids := found
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
 		}
-		results = append(results, Result{
-			ID:      id,
-			Title:   highlightHTML(hit.Formatted.Title),
-			URLPath: hit.URLPath,
-			Text:    highlightHTML(hit.Formatted.Text),
-			Public:  hit.Public,
-		})
+		if len(ids) < maxResults && !slices.Contains(ids, id) {
+			ids = append(ids, id)
+		}
+	}
+	return ids, rows.Err()
+}
+
+// results gets the documents in order, highlighting the words that match the
+// full-text query, which they must all match.
+func (x *Index) results(ctx context.Context, match string, ids []int64) ([]Result, error) {
+	results := make([]Result, 0, len(ids))
+	if len(ids) == 0 {
+		return results, nil
+	}
+	args := []any{highlightPre, highlightPost, highlightPre, highlightPost, snippetWords, match}
+	for _, id := range ids {
+		args = append(args, id)
+	}
+	rows, err := x.db.QueryContext(ctx, `SELECT "docs"."id", "docs"."urlpath", "docs"."public",
+    highlight("docs_search", 0, ?, ?),
+    snippet("docs_search", 2, ?, ?, '...', ?)
+FROM "docs_search" JOIN "docs" ON "docs"."id" = "docs_search"."rowid"
+WHERE "docs_search" MATCH ? AND "docs_search"."rowid" IN (`+placeholders(len(ids))+`)`, args...)
+	if err != nil {
+		return nil, fmt.Errorf("highlighting %s: %w", match, err)
+	}
+	defer rows.Close()
+	byID := map[int64]Result{}
+	for rows.Next() {
+		var r Result
+		if err := rows.Scan(&r.ID, &r.URLPath, &r.Public, &r.Title, &r.Text); err != nil {
+			return nil, err
+		}
+		r.Title, r.Text = highlightHTML(r.Title), highlightHTML(r.Text)
+		byID[r.ID] = r
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	for _, id := range ids {
+		if r, ok := byID[id]; ok {
+			results = append(results, r)
+		}
 	}
 	return results, nil
+}
+
+func placeholders(n int) string {
+	return strings.TrimSuffix(strings.Repeat("?, ", n), ", ")
+}
+
+// The most misspellings of a word that a search looks for
+const maxMisspellings = 10
+
+// typos is how many typos a word may have, by its length, like Meilisearch's
+// defaults: none for short words, one from 5 letters and two from 10.
+func typos(word string) int {
+	switch n := utf8.RuneCountInString(word); {
+	case n >= 10:
+		return 2
+	case n >= 5:
+		return 1
+	}
+	return 0
+}
+
+// fuzzyQuery makes a full-text query that also matches the indexed words
+// within a few typos of the query's words, or "" if there aren't any.
+func (x *Index) fuzzyQuery(ctx context.Context, words []string) (string, error) {
+	groups := make([]string, len(words))
+	hasTypos := false
+	for i, w := range words {
+		alternatives := []string{quote(w)}
+		if k := typos(w); k > 0 {
+			misspelled, err := x.similarWords(ctx, w, k)
+			if err != nil {
+				return "", err
+			}
+			for _, m := range misspelled {
+				alternatives = append(alternatives, quote(m))
+			}
+			hasTypos = hasTypos || len(misspelled) > 0
+		}
+		groups[i] = "(" + strings.Join(alternatives, " OR ") + ")"
+	}
+	if !hasTypos {
+		return "", nil
+	}
+	return strings.Join(groups, " AND "), nil
+}
+
+// similarWords gets the indexed words within maxDistance edits of the word,
+// closest first.
+func (x *Index) similarWords(ctx context.Context, word string, maxDistance int) ([]string, error) {
+	n := utf8.RuneCountInString(word)
+	// SQLite's length() counts characters
+	rows, err := x.db.QueryContext(ctx, `SELECT "term" FROM "docs_search_vocab"
+WHERE length("term") BETWEEN ? AND ?`, n-maxDistance, n+maxDistance)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	type candidate struct {
+		word     string
+		distance int
+	}
+	var found []candidate
+	for rows.Next() {
+		var term string
+		if err := rows.Scan(&term); err != nil {
+			return nil, err
+		}
+		if d := editDistance(word, term, maxDistance); d > 0 && d <= maxDistance {
+			found = append(found, candidate{term, d})
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	slices.SortStableFunc(found, func(a, b candidate) int { return a.distance - b.distance })
+	words := make([]string, 0, min(len(found), maxMisspellings))
+	for _, c := range found[:min(len(found), maxMisspellings)] {
+		words = append(words, c.word)
+	}
+	return words, nil
+}
+
+// editDistance gets the number of insertions, deletions, substitutions and
+// swaps of adjacent characters that turn a into b, or more than limit if it
+// exceeds limit.
+func editDistance(a, b string, limit int) int {
+	ra, rb := []rune(a), []rune(b)
+	// Rows of the distances between prefixes of a and b
+	prev2 := make([]int, len(rb)+1)
+	prev := make([]int, len(rb)+1)
+	cur := make([]int, len(rb)+1)
+	for j := range prev {
+		prev[j] = j
+	}
+	for i := 1; i <= len(ra); i++ {
+		cur[0] = i
+		rowMin := cur[0]
+		for j := 1; j <= len(rb); j++ {
+			cost := 1
+			if ra[i-1] == rb[j-1] {
+				cost = 0
+			}
+			cur[j] = min(prev[j]+1, cur[j-1]+1, prev[j-1]+cost)
+			if i > 1 && j > 1 && ra[i-1] == rb[j-2] && ra[i-2] == rb[j-1] {
+				cur[j] = min(cur[j], prev2[j-2]+1)
+			}
+			rowMin = min(rowMin, cur[j])
+		}
+		if rowMin > limit {
+			return limit + 1
+		}
+		prev2, prev, cur = prev, cur, prev2
+	}
+	return prev[len(rb)]
 }
