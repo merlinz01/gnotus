@@ -78,13 +78,15 @@ func (s *Server) getIcon(w http.ResponseWriter, r *http.Request) error {
 	return s.serveFile(w, r, filepath.Join(s.settings.UploadsDir, upload.StoragePath), upload.ContentType, "", "")
 }
 
-// deleteCustomIcon deletes the custom icon's upload if there is one.
-func (s *Server) deleteCustomIcon(r *http.Request) error {
-	upload, err := s.siteIcon(r.Context())
-	if err != nil || upload == nil {
-		return err
+// removeOldIcon deletes the upload of an icon that's been replaced or removed.
+// The icon has already been changed, so failing to delete it is only logged.
+func (s *Server) removeOldIcon(r *http.Request, upload *store.Upload) {
+	if upload == nil {
+		return
 	}
-	return s.removeUpload(r, upload)
+	if err := s.removeUpload(r, upload); err != nil {
+		slog.Error("Deleting the old site icon failed", "id", upload.ID, "error", err)
+	}
 }
 
 // uploadIcon replaces the site icon.
@@ -126,13 +128,13 @@ func (s *Server) uploadIcon(w http.ResponseWriter, r *http.Request) error {
 	if file.Size > s.settings.MaxIconSize {
 		return tooLarge
 	}
-	storagePath := generateStoragePath(extension)
-	size, err := s.saveUploadedFile(file, storagePath, s.settings.MaxIconSize, tooLarge)
+	oldIcon, err := s.siteIcon(r.Context())
 	if err != nil {
 		return err
 	}
-	// Replace the old icon once the new one is saved
-	if err := s.deleteCustomIcon(r); err != nil {
+	storagePath := generateStoragePath(extension)
+	size, err := s.saveUploadedFile(file, storagePath, s.settings.MaxIconSize, tooLarge)
+	if err != nil {
 		return err
 	}
 	upload := &store.Upload{
@@ -148,8 +150,14 @@ func (s *Server) uploadIcon(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	if err := s.db.SetSetting(r.Context(), "site_icon_upload_id", upload.ID); err != nil {
+		// Keep the old icon
+		if removeErr := s.removeUpload(r, upload); removeErr != nil {
+			slog.Error("Deleting the new site icon failed", "id", upload.ID, "error", removeErr)
+		}
 		return err
 	}
+	// Only once the new icon is in place, so a failure leaves the old one
+	s.removeOldIcon(r, oldIcon)
 	slog.Info("Site icon uploaded", "user", user.Username)
 	writeJSON(w, http.StatusCreated, map[string]any{
 		"id": upload.ID, "content_type": upload.ContentType, "size": upload.Size,
@@ -166,12 +174,14 @@ func (s *Server) deleteIcon(w http.ResponseWriter, r *http.Request) error {
 	if !user.IsAdmin() {
 		return errorf(http.StatusForbidden, "Only admins can delete site icon")
 	}
-	if err := s.deleteCustomIcon(r); err != nil {
+	oldIcon, err := s.siteIcon(r.Context())
+	if err != nil {
 		return err
 	}
 	if err := s.db.DeleteSetting(r.Context(), "site_icon_upload_id"); err != nil {
 		return err
 	}
+	s.removeOldIcon(r, oldIcon)
 	slog.Info("Site icon removed", "user", user.Username)
 	w.WriteHeader(http.StatusNoContent)
 	return nil

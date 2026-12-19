@@ -31,6 +31,11 @@ and Gnotus follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The image is no longer also published as `merlinz01/gnotus-backend`, whose last version is 0.3.0.
   If your `compose.yml` uses it, follow [Upgrading older deployments](docs/upgrading.md#upgrading-older-deployments).
 
+### Fixed
+
+- If uploading a new site icon fails, the old icon is kept. Before, it was deleted first,
+  so the default icon came back.
+
 ### Security
 
 - Deactivating or deleting a user now logs them out. Before, they stayed logged in

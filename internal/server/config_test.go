@@ -2,6 +2,8 @@ package server
 
 import (
 	"net/http"
+	"os"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -163,6 +165,62 @@ func TestUploadIcon(t *testing.T) {
 	icon := c.get("/api/icon").expectStatus(http.StatusOK)
 	if ct := icon.Header.Get("Content-Type"); ct != "image/png" {
 		t.Fatalf("Content-Type is %q", ct)
+	}
+}
+
+// configIconFiles lists the uploads and the files in the uploads directory.
+func configIconFiles(t *testing.T, env *testEnv) (uploads int, files []string) {
+	t.Helper()
+	n, err := env.db.CountUploads(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries, err := os.ReadDir(env.settings.UploadsDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		files = append(files, e.Name())
+	}
+	return n, files
+}
+
+// Test that replacing the icon deletes the old one.
+func TestReplaceIcon(t *testing.T) {
+	env := newTestEnv(t)
+	c := env.client().loginAs(env.admin())
+	c.post("/api/icon", configIconBody("icon.png", "image/png", configPNG)).expectStatus(http.StatusCreated)
+	c.post("/api/icon", configIconBody("icon.gif", "image/gif", []byte("GIF89a"))).
+		expectStatus(http.StatusCreated)
+	if ct := c.get("/api/icon").Header.Get("Content-Type"); ct != "image/gif" {
+		t.Fatalf("Content-Type is %q", ct)
+	}
+	if uploads, files := configIconFiles(t, env); uploads != 1 || len(files) != 1 {
+		t.Fatalf("%d uploads and files %v, want only the new icon", uploads, files)
+	}
+	c.delete("/api/icon").expectStatus(http.StatusNoContent)
+	if uploads, files := configIconFiles(t, env); uploads != 0 || len(files) != 0 {
+		t.Fatalf("%d uploads and files %v after deleting the icon", uploads, files)
+	}
+}
+
+// Test that the old icon is kept if setting the new one fails.
+func TestReplaceIconFailure(t *testing.T) {
+	env := newTestEnv(t)
+	c := env.client().loginAs(env.admin())
+	c.post("/api/icon", configIconBody("icon.png", "image/png", configPNG)).expectStatus(http.StatusCreated)
+	_, before := configIconFiles(t, env)
+	if _, err := env.db.Exec(`CREATE TRIGGER "fail_icon" BEFORE UPDATE ON "settings"
+WHEN new."key" = 'site_icon_upload_id' BEGIN SELECT RAISE(ABORT, 'failed'); END`); err != nil {
+		t.Fatal(err)
+	}
+	c.post("/api/icon", configIconBody("icon.gif", "image/gif", []byte("GIF89a"))).
+		expectStatus(http.StatusInternalServerError)
+	if ct := c.get("/api/icon").Header.Get("Content-Type"); ct != "image/png" {
+		t.Fatalf("Content-Type is %q, want the old icon's", ct)
+	}
+	if uploads, files := configIconFiles(t, env); uploads != 1 || !slices.Equal(files, before) {
+		t.Fatalf("%d uploads and files %v, want only the old icon %v", uploads, files, before)
 	}
 }
 
