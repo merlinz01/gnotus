@@ -5,6 +5,7 @@ package markdown
 import (
 	"bytes"
 	"reflect"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -50,6 +51,7 @@ func newMarkdown() goldmark.Markdown {
 		parser.WithInlineParsers(parser.DefaultInlineParsers()...),
 		parser.WithParagraphTransformers(parser.DefaultParagraphTransformers()...),
 		parser.WithInlineParsers(util.Prioritized(strikethroughParser{}, 500)),
+		parser.WithASTTransformers(util.Prioritized(imageSizeTransformer{}, 500)),
 	)
 	return goldmark.New(
 		goldmark.WithParser(p),
@@ -100,6 +102,46 @@ func (strikethroughParser) Parse(_ ast.Node, block text.Reader, pc parser.Contex
 
 func (strikethroughParser) CloseBlock(ast.Node, parser.Context) {}
 
+// imageSizes are the named image sizes, as classes that size images to a
+// percentage of the content width.
+var imageSizes = map[string]string{"small": "img-small", "medium": "img-medium", "large": "img-large"}
+
+var imageSizePattern = regexp.MustCompile(`\|\s*(small|medium|large|[1-9][0-9]{0,4})\s*$`)
+
+// imageSizeTransformer sizes images whose alt text ends with "|" and a width
+// in pixels or a named size, like ![diagram|300](url) or ![diagram|small](url),
+// removing the size from the alt text.
+type imageSizeTransformer struct{}
+
+func (imageSizeTransformer) Transform(doc *ast.Document, reader text.Reader, _ parser.Context) {
+	source := reader.Source()
+	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+		img, ok := n.(*ast.Image)
+		if !entering || !ok {
+			return ast.WalkContinue, nil
+		}
+		t, ok := img.LastChild().(*ast.Text)
+		if !ok {
+			return ast.WalkContinue, nil
+		}
+		value := t.Segment.Value(source)
+		m := imageSizePattern.FindSubmatchIndex(value)
+		// An escaped \| is part of the alt text
+		if m == nil || m[0] > 0 && value[m[0]-1] == '\\' {
+			return ast.WalkContinue, nil
+		}
+		size := string(value[m[2]:m[3]])
+		if class, ok := imageSizes[size]; ok {
+			img.SetAttributeString("class", class)
+		} else {
+			img.SetAttributeString("width", size)
+		}
+		alt := t.Segment.WithStop(t.Segment.Start + m[0])
+		t.Segment = alt.TrimRightSpace(source)
+		return ast.WalkContinue, nil
+	})
+}
+
 // strikethroughRenderer renders strikethrough text with <s> elements.
 type strikethroughRenderer struct{}
 
@@ -139,6 +181,7 @@ func newPolicy() *bluemonday.Policy {
 	p.AllowAttrs("cite", "datetime").OnElements("del", "ins")
 	p.AllowAttrs("align", "size", "width").OnElements("hr")
 	p.AllowAttrs("align", "alt", "height", "src", "width").OnElements("img")
+	p.AllowAttrs("class").Matching(regexp.MustCompile(`^img-(small|medium|large)$`)).OnElements("img")
 	p.AllowAttrs("start").OnElements("ol")
 	p.AllowAttrs("align", "char", "charoff", "summary").OnElements("table")
 	p.AllowAttrs("align", "char", "charoff").OnElements("tbody", "tfoot", "thead", "tr")

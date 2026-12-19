@@ -80,6 +80,25 @@ func TestRenderDifferences(t *testing.T) {
 	}
 }
 
+func TestImageSize(t *testing.T) {
+	cases := map[string]string{
+		"![diagram|300](a.png)":           `<p><img src="a.png" alt="diagram" width="300"/></p>`,
+		"![a *b* | small](a.png)":         `<p><img src="a.png" alt="a b" class="img-small"/></p>`,
+		"![|large](a.png \"t\")":          `<p><img src="a.png" alt="" class="img-large" title="t"/></p>`,
+		"![diagram|0](a.png)":             `<p><img src="a.png" alt="diagram|0"/></p>`,
+		"![diagram|300px](a.png)":         `<p><img src="a.png" alt="diagram|300px"/></p>`,
+		"![diagram\\|300](a.png)":         `<p><img src="a.png" alt="diagram|300"/></p>`,
+		"<img src=a.png class=img-small>": `<img src="a.png" class="img-small"/>`,
+		"<img src=a.png class=other>":     `<img src="a.png"/>`,
+	}
+	for source, want := range cases {
+		html, _ := Render(source)
+		if normalizeHTML(html) != normalizeHTML(want) {
+			t.Errorf("Render(%q):\n got: %s\nwant: %s", source, html, want)
+		}
+	}
+}
+
 func TestSlugify(t *testing.T) {
 	for in, want := range map[string]string{
 		"Hello World":                   "hello-world",

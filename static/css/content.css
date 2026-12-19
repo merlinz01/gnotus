@@ -248,6 +248,19 @@ SOFTWARE. */
   max-width: 100%;
 }
 
+/* Sizes set with ![alt|small](url) and the like */
+.gnotus-content img.img-small {
+  width: 25%;
+}
+
+.gnotus-content img.img-medium {
+  width: 50%;
+}
+
+.gnotus-content img.img-large {
+  width: 75%;
+}
+
 /* Checkboxes */
 .gnotus-content input[type='checkbox'],
 .gnotus-content input[type='radio'] {

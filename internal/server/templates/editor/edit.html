@@ -78,7 +78,18 @@
     <div class="alert alert-error form-error" role="alert" hidden></div>
     <div class="editor-panes">
       <div class="editor-pane">
-        <label class="label editor-pane-label" for="doc-edit-content">Markdown</label>
+        <div class="editor-pane-header">
+          <label class="label editor-pane-label" for="doc-edit-content">Markdown</label>
+          <label class="editor-image-size">
+            <span>Inserted image size</span>
+            <select class="select select-sm editor-image-size-select">
+              <option value="">Original</option>
+              <option value="small">Small (25%)</option>
+              <option value="medium">Medium (50%)</option>
+              <option value="large">Large (75%)</option>
+            </select>
+          </label>
+        </div>
         {{- /* Browsers drop a newline right after the tag, so the one after it keeps any in the content */}}
         <textarea
           id="doc-edit-content"

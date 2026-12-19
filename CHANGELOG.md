@@ -7,6 +7,12 @@ and Gnotus follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Images can be sized by ending their alt text with `|` and a width in pixels,
+  like `![diagram|300](url)`, or a size of `small`, `medium` or `large`
+  for 25%, 50% or 75% of the content width. The editor has a choice of size for inserted images.
+
 ### Changed
 
 - API validation errors are a single message, like

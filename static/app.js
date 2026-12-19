@@ -1231,9 +1231,12 @@ function insertAtCursor(textarea, text) {
   }
 }
 
-function attachmentMarkdown(filename, id, isImage) {
+/** Markdown linking to an upload, sizing images to the size chosen in the editor. */
+function attachmentMarkdown(form, filename, id, isImage) {
   const url = `/api/uploads/${id}/download`
-  return isImage ? `![${filename}](${url})` : `[${filename}](${url})`
+  if (!isImage) return `[${filename}](${url})`
+  const size = form.querySelector('.editor-image-size-select')?.value
+  return size ? `![${filename}|${size}](${url})` : `![${filename}](${url})`
 }
 
 async function refreshAttachments(form) {
@@ -1283,7 +1286,7 @@ async function insertFiles(event, files) {
   const uploads = await uploadAttachments(textarea.form, files)
   for (const upload of uploads) {
     const isImage = upload.content_type.startsWith('image/')
-    insertAtCursor(textarea, attachmentMarkdown(upload.filename, upload.id, isImage))
+    insertAtCursor(textarea, attachmentMarkdown(textarea.form, upload.filename, upload.id, isImage))
   }
 }
 
@@ -1302,7 +1305,7 @@ function insertAttachment(button) {
   const form = button.closest('form')
   const id = button.closest('.editor-attachment').dataset.uploadId
   const isImage = button.dataset.image === 'true'
-  insertAtCursor(form.elements.markdown, attachmentMarkdown(button.dataset.filename, id, isImage))
+  insertAtCursor(form.elements.markdown, attachmentMarkdown(form, button.dataset.filename, id, isImage))
 }
 
 async function deleteAttachment(button) {
