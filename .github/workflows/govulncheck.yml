@@ -1,0 +1,32 @@
+name: Vulnerability check
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  # New vulnerabilities are published without any change to the code
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  govulncheck:
+    name: govulncheck
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+
+      # The same Go version as the Docker image, whose standard library is checked too
+      - name: Set up Go
+        uses: ./.github/actions/setup-go
+
+      # govulncheck's version and hashes are pinned in tools/go.mod and tools/go.sum
+      - name: Run govulncheck
+        run: go tool -modfile=tools/go.mod govulncheck ./...

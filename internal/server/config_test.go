@@ -1,0 +1,218 @@
+package server
+
+import (
+	"net/http"
+	"strings"
+	"testing"
+)
+
+// A minimal valid PNG
+var configPNG = []byte("\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01" +
+	"\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc\xf8\x0f\x00" +
+	"\x00\x01\x01\x00\x05\x18\xd8N\x00\x00\x00\x00IEND\xaeB`\x82")
+
+// configSetting gets a setting's string value, failing the test if it isn't set.
+func configSetting(t *testing.T, env *testEnv, key string) string {
+	t.Helper()
+	var v string
+	found, err := env.db.GetSetting(t.Context(), key, &v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !found {
+		t.Fatalf("setting %s isn't set", key)
+	}
+	return v
+}
+
+func TestUpdateConfig(t *testing.T) {
+	env := newTestEnv(t)
+	c := env.client().loginAs(env.admin())
+	resp := c.put("/api/config", map[string]any{
+		"site_name":     "Updated Site",
+		"primary_color": "#00FF00",
+	}).expectStatus(http.StatusOK)
+	data := resp.Object()
+	if data["site_name"] != "Updated Site" || data["primary_color"] != "#00FF00" {
+		t.Fatalf("unexpected config %v", data)
+	}
+	// Verify persisted
+	if v := configSetting(t, env, "site_name"); v != "Updated Site" {
+		t.Fatalf("site_name is %q", v)
+	}
+	if v := configSetting(t, env, "primary_color"); v != "#00FF00" {
+		t.Fatalf("primary_color is %q", v)
+	}
+}
+
+func TestUpdateConfigValidColors(t *testing.T) {
+	for _, color := range []string{"#abc", "#abcd", "#AABBCC", "#aabbcc80"} {
+		// The names can't have "#", which would cut the database path in its URL
+		t.Run(strings.ReplaceAll(color, "#", ""), func(t *testing.T) {
+			env := newTestEnv(t)
+			c := env.client().loginAs(env.admin())
+			resp := c.put("/api/config", map[string]any{"secondary_color_dark": color}).
+				expectStatus(http.StatusOK)
+			if got := resp.Object()["secondary_color_dark"]; got != color {
+				t.Fatalf("secondary_color_dark is %v", got)
+			}
+		})
+	}
+}
+
+func TestUpdateConfigInvalidColors(t *testing.T) {
+	for _, tc := range []struct{ color, repr string }{
+		{"", `''`},
+		{"red", `'red'`},
+		{"#12345", `'#12345'`},
+		{"#ggg", `'#ggg'`},
+		{"4A90E2", `'4A90E2'`},
+		{"#4A90E2; color: red", `'#4A90E2; color: red'`},
+		{"#abc\n", `'#abc\n'`},
+	} {
+		t.Run(strings.ReplaceAll(tc.repr, "#", ""), func(t *testing.T) {
+			env := newTestEnv(t)
+			if err := env.db.SetSetting(t.Context(), "primary_color", "#111111"); err != nil {
+				t.Fatal(err)
+			}
+			c := env.client().loginAs(env.admin())
+			resp := c.put("/api/config", map[string]any{"site_name": "New Name", "primary_color": tc.color}).
+				expectStatus(http.StatusUnprocessableEntity)
+			detail, ok := resp.Detail().([]any)
+			if !ok || len(detail) == 0 {
+				t.Fatalf("unexpected detail %s", resp.Body)
+			}
+			want := tc.repr + " is not a hex color such as #4A90E2"
+			if msg := detail[0].(map[string]any)["msg"]; msg != want {
+				t.Fatalf("msg is %q, want %q", msg, want)
+			}
+			// Nothing is changed
+			if v := configSetting(t, env, "primary_color"); v != "#111111" {
+				t.Fatalf("primary_color is %q", v)
+			}
+			var name string
+			if _, err := env.db.GetSetting(t.Context(), "site_name", &name); err != nil {
+				t.Fatal(err)
+			}
+			if name == "New Name" {
+				t.Fatal("site_name was changed")
+			}
+		})
+	}
+}
+
+func TestUpdateConfigPartial(t *testing.T) {
+	env := newTestEnv(t)
+	if err := env.db.SetSetting(t.Context(), "site_name", "Original Name"); err != nil {
+		t.Fatal(err)
+	}
+	if err := env.db.SetSetting(t.Context(), "primary_color", "#111111"); err != nil {
+		t.Fatal(err)
+	}
+	c := env.client().loginAs(env.admin())
+	resp := c.put("/api/config", map[string]any{"site_name": "New Name"}).expectStatus(http.StatusOK)
+	data := resp.Object()
+	if data["site_name"] != "New Name" {
+		t.Fatalf("site_name is %v", data["site_name"])
+	}
+	if data["primary_color"] != "#111111" { // Unchanged
+		t.Fatalf("primary_color is %v", data["primary_color"])
+	}
+}
+
+func TestUpdateConfigForbiddenForNonAdmin(t *testing.T) {
+	env := newTestEnv(t)
+	c := env.client().loginAs(env.user())
+	resp := c.put("/api/config", map[string]any{"site_name": "Hacked"}).expectStatus(http.StatusForbidden)
+	if resp.Detail() != "Only admins can update site configuration" {
+		t.Fatalf("unexpected detail %v", resp.Detail())
+	}
+}
+
+func TestUpdateConfigUnauthorized(t *testing.T) {
+	env := newTestEnv(t)
+	env.client().put("/api/config", map[string]any{"site_name": "Hacked"}).
+		expectStatus(http.StatusUnauthorized)
+}
+
+func TestIconSVG(t *testing.T) {
+	env := newTestEnv(t)
+	c := env.client()
+	resp := c.get("/api/icon").expectStatus(http.StatusOK)
+	if ct := resp.Header.Get("Content-Type"); ct != "image/svg+xml" {
+		t.Fatalf("Content-Type is %q", ct)
+	}
+	if !strings.Contains(resp.Text(), "<svg") {
+		t.Fatalf("not an SVG: %s", truncate(resp.Body, 200))
+	}
+	// Browsers must check for a changed icon instead of caching it heuristically
+	if cc := resp.Header.Get("Cache-Control"); cc != "no-cache" {
+		t.Fatalf("Cache-Control is %q", cc)
+	}
+	if cc := c.get("/favicon.ico").Header.Get("Cache-Control"); cc != "no-cache" {
+		t.Fatalf("favicon Cache-Control is %q", cc)
+	}
+}
+
+func configIconBody(filename, contentType string, content []byte) multipartBody {
+	return multipartBody{Files: []multipartFile{
+		{Field: "file", Filename: filename, ContentType: contentType, Content: content},
+	}}
+}
+
+func TestUploadIcon(t *testing.T) {
+	env := newTestEnv(t)
+	c := env.client().loginAs(env.admin())
+	resp := c.post("/api/icon", configIconBody("icon.png", "image/png", configPNG)).
+		expectStatus(http.StatusCreated)
+	data := resp.Object()
+	if _, ok := data["id"]; !ok {
+		t.Fatalf("no id in %v", data)
+	}
+	if data["content_type"] != "image/png" {
+		t.Fatalf("content_type is %v", data["content_type"])
+	}
+	// Verify icon is now served
+	icon := c.get("/api/icon").expectStatus(http.StatusOK)
+	if ct := icon.Header.Get("Content-Type"); ct != "image/png" {
+		t.Fatalf("Content-Type is %q", ct)
+	}
+}
+
+func TestUploadIconForbiddenForNonAdmin(t *testing.T) {
+	env := newTestEnv(t)
+	c := env.client().loginAs(env.user())
+	c.post("/api/icon", configIconBody("icon.png", "image/png", []byte("test"))).
+		expectStatus(http.StatusForbidden)
+}
+
+func TestUploadIconInvalidExtension(t *testing.T) {
+	env := newTestEnv(t)
+	c := env.client().loginAs(env.admin())
+	resp := c.post("/api/icon", configIconBody("icon.txt", "text/plain", []byte("test"))).
+		expectStatus(http.StatusBadRequest)
+	detail, _ := resp.Detail().(string)
+	if !strings.Contains(detail, "not allowed") {
+		t.Fatalf("unexpected detail %v", resp.Detail())
+	}
+}
+
+func TestDeleteIcon(t *testing.T) {
+	env := newTestEnv(t)
+	c := env.client().loginAs(env.admin())
+	// First upload an icon
+	c.post("/api/icon", configIconBody("icon.png", "image/png", configPNG))
+	// Delete the custom icon
+	c.delete("/api/icon").expectStatus(http.StatusNoContent)
+	// Verify default icon is served again
+	icon := c.get("/api/icon").expectStatus(http.StatusOK)
+	if ct := icon.Header.Get("Content-Type"); ct != "image/svg+xml" {
+		t.Fatalf("Content-Type is %q", ct)
+	}
+}
+
+func TestDeleteIconForbiddenForNonAdmin(t *testing.T) {
+	env := newTestEnv(t)
+	c := env.client().loginAs(env.user())
+	c.delete("/api/icon").expectStatus(http.StatusForbidden)
+}

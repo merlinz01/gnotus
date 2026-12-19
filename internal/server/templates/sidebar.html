@@ -1,0 +1,28 @@
+<div class="sidebar" data-outline-version="{{ .outline_version }}">
+  <ul class="menu sidebar-menu">
+    {{ .outline_html }}
+    {{- if .can_edit }}
+    {{- range sidebar_actions }}
+    <li>
+      <a href="{{ .Path }}" class="sidebar-action{{ if eq .Path $.current_path }} active{{ end }}"><span>{{ .Title }}</span></a>
+    </li>
+    {{- end }}
+    {{- end }}
+  </ul>
+  <div class="sidebar-spacer"></div>
+  <div class="sidebar-footer">
+    {{- with .user }}
+    <span>
+      Logged in as <i>{{ .Username }}</i>
+      <br>
+      <a href="/_logout">Log out</a>
+    </span>
+    {{- else }}
+    <a href="/_login">Log in</a>
+    {{- end }}
+  </div>
+  <div class="sidebar-footer">
+    Powered by
+    <a href="https://github.com/merlinz01/gnotus" target="_blank" rel="noopener noreferrer">Gnotus</a>
+  </div>
+</div>

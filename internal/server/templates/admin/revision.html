@@ -1,0 +1,22 @@
+{{- /* The details of a revision, loaded into the dialog on the revisions page */ -}}
+<p class="revision-meta">
+  Created
+  {{ with .revision.CreatedBy }}by <strong>{{ .Username }}</strong>{{ end }}
+  on <strong><time datetime="{{ isoformat .revision.CreatedAt }}" data-localize="datetime">{{ format_datetime .revision.CreatedAt }}</time></strong>
+</p>
+<div class="tabs tabs-border revision-tabs">
+  <input type="radio" name="revision-tab" class="tab" aria-label="Content" checked>
+  <div class="tab-content revision-pane revision-pane-content">
+    <div class="gnotus-content">{{ safe .revision.HTML }}</div>
+  </div>
+  <input type="radio" name="revision-tab" class="tab" aria-label="Markdown Diff">
+  {{- if .has_diff }}
+  <div class="tab-content revision-pane revision-pane-diff revision-diff">
+    {{- range .diff -}}
+    {{- if .Kind -}}<span class="diff-{{ .Kind }}">{{ .Text }}</span>{{- else -}}{{ .Text }}{{- end -}}
+    {{- end -}}
+  </div>
+  {{- else }}
+  <div class="tab-content revision-pane">This is the first revision.</div>
+  {{- end }}
+</div>

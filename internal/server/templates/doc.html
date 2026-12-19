@@ -1,0 +1,75 @@
+{{ define "head_meta" -}}
+<title>{{ .doc.Title }} - {{ .site_name }}</title>
+<meta name="description" content="{{ .description }}" data-page-meta>
+<link rel="canonical" href="{{ .base_url }}{{ .doc.URLPath }}" data-page-meta>
+{{- if not .doc.Public }}
+<meta name="robots" content="noindex" data-page-meta>
+{{- end }}
+{{ end }}
+
+{{ define "main" -}}
+<div class="doc-layout">
+  <div class="doc-scroll" data-scroll>
+    <article class="doc-article">
+      {{ template "doc_breadcrumbs.html" . }}
+      <h1 class="doc-title">
+        <span class="doc-title-text">{{ .doc.Title }}</span>
+        {{- if not .embed }}
+        {{- if .user }}
+        {{- if .doc.Public }}
+        <span class="badge badge-lg badge-primary doc-visibility">Public</span>
+        {{- else }}
+        <span class="badge badge-lg badge-accent doc-visibility">Private</span>
+        {{- end }}
+        {{- end }}
+        {{- if .can_edit }}
+        <a href="/_new?parent={{ .doc.ID }}" class="doc-title-action" title="Create child document">{{ icon "file-plus" }}</a>
+        <a href="/_edit/{{ .doc.ID }}" class="doc-title-action" title="Edit document">{{ icon "pencil" }}</a>
+        {{- end }}
+        <span class="doc-copy" data-tip="Markdown copied!">
+          <button
+            class="doc-title-action doc-copy-button"
+            data-action="copy-markdown"
+            data-url="{{ .doc.URLPath }}.md"
+            title="Copy Markdown"
+            aria-label="Copy Markdown"
+          >
+            {{ icon "copy" "doc-copy-icon" }}
+            {{ icon "check" "doc-copy-copied" }}
+          </button>
+        </span>
+        <span class="doc-share" data-tip="Link copied!">
+          <button
+            class="doc-title-action doc-share-button"
+            data-action="share"
+            data-title="{{ .doc.Title }}"
+            title="{{ if .can_edit }}Share document{{ else }}Copy link to clipboard{{ end }}"
+            aria-label="{{ if .can_edit }}Share document{{ else }}Copy link to clipboard{{ end }}"
+          >
+            {{ icon "share-2" "doc-share-icon" }}
+            {{ icon "check" "doc-share-copied" }}
+          </button>
+        </span>
+        {{- end }}
+      </h1>
+      {{ template "doc_contents.html" . }}
+      <div class="gnotus-content">{{ safe .doc.HTML }}</div>
+      <div class="doc-spacer"></div>
+      <ul class="doc-dates">
+        <li>
+          Last updated:
+          <time datetime="{{ isoformat .doc.UpdatedAt }}" data-localize>{{ format_date .doc.UpdatedAt }}</time>
+        </li>
+        <li>
+          Created:
+          <time datetime="{{ isoformat .doc.CreatedAt }}" data-localize>{{ format_date .doc.CreatedAt }}</time>
+        </li>
+      </ul>
+    </article>
+  </div>
+  {{ template "doc_toc.html" . }}
+</div>
+{{- if and .can_edit (not .embed) }}
+{{ template "share_dialog.html" . }}
+{{- end }}
+{{ end }}

@@ -1,14 +1,4 @@
-__pycache__/
-*.py[oc]
-build/
-dist/
-wheels/
-*.egg-info
-.venv
 .env
 /data
-.*_cache/
-.ropeproject
 *.db*
-.coverage*
-htmlcov/
+/gnotus

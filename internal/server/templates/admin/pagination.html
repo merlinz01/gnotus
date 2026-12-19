@@ -1,0 +1,27 @@
+{{- /* Pagination controls for the pagination, which is the data */ -}}
+<form class="pagination" method="get">
+  <div>
+    Page {{ .Page }} of {{ .Pages }} ({{ .Total }} item{{ if ne .Total 1 }}s{{ end }})
+  </div>
+  <div class="pagination-controls">
+    <input type="hidden" name="page" value="1">
+    <select name="size" class="select select-sm pagination-size" aria-label="Items per page" data-on-change="autosubmit">
+      <option value="-1"{{ if eq .Size -1 }} selected{{ end }}>All</option>
+      {{- range .Sizes }}
+      <option{{ if eq $.Size . }} selected{{ end }}>{{ . }}</option>
+      {{- end }}
+    </select>
+    <span class="pagination-label">items per page</span>
+    <noscript><button class="btn btn-sm">Show</button></noscript>
+    {{- if gt .Page 1 }}
+    <a href="{{ .URL (add .Page -1) }}" class="btn btn-sm">Previous</a>
+    {{- else }}
+    <button type="button" class="btn btn-sm" disabled>Previous</button>
+    {{- end }}
+    {{- if lt .Page .Pages }}
+    <a href="{{ .URL (add .Page 1) }}" class="btn btn-sm">Next</a>
+    {{- else }}
+    <button type="button" class="btn btn-sm" disabled>Next</button>
+    {{- end }}
+  </div>
+</form>

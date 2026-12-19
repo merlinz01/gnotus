@@ -1,0 +1,47 @@
+{{- /* The attachments of the document being edited */ -}}
+<summary class="editor-attachments-summary">Attachments ({{ len .uploads }})</summary>
+<div class="editor-attachments-body">
+  {{- if .uploads }}
+  <div class="editor-attachment-list">
+    {{- range .uploads }}
+    <div class="editor-attachment" data-upload-id="{{ .ID }}">
+      <span class="editor-attachment-name">{{ .Filename }}</span>
+      <button
+        type="button"
+        class="btn btn-ghost btn-xs"
+        title="Insert link"
+        data-action="insert-attachment"
+        data-filename="{{ .Filename }}"
+        data-image="{{ if has_prefix .ContentType "image/" }}true{{ else }}false{{ end }}"
+      >{{ icon "link-2" }}</button>
+      <a
+        href="/api/uploads/{{ .ID }}/download/{{ urlencode .Filename }}?download=false"
+        class="btn btn-ghost btn-xs"
+        target="_blank"
+        title="View"
+      >{{ icon "eye" }}</a>
+      <a
+        href="/api/uploads/{{ .ID }}/download/{{ urlencode .Filename }}"
+        class="btn btn-ghost btn-xs"
+        title="Download"
+        download
+      >{{ icon "download" }}</a>
+      <button type="button" class="btn btn-ghost btn-xs editor-attachment-delete" title="Delete" data-action="delete-attachment">
+        {{ icon "trash" }}
+      </button>
+    </div>
+    {{- end }}
+  </div>
+  {{- else }}
+  <p class="editor-attachments-empty">
+    No attachments yet. Drag files into the editor, paste, or use the button below.
+  </p>
+  {{- end }}
+  <div class="editor-attachment-upload">
+    <label class="btn btn-secondary btn-sm">
+      <input type="file" class="editor-attachment-input" multiple data-on-change="add-attachments">
+      <span class="btn-label">Add Attachment</span>
+      <span class="loading loading-sm btn-spinner"></span>
+    </label>
+  </div>
+</div>

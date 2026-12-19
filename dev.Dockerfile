@@ -1,10 +1,6 @@
-
-FROM debian:trixie-slim
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
-WORKDIR /venv
-COPY ./pyproject.toml ./uv.lock ./
-RUN uv sync --link-mode=copy --dev
+FROM golang:1.27.5@sha256:3e9fdd830830e9c6005d172aefd8a14aa1fd193c9975c6cb244b7810173f6d1a
 WORKDIR /app
+# The project directory is mounted by compose.dev.yml, and the module cache
+# is kept in a volume
 EXPOSE 8000
-# The app directory, including this script, is mounted by compose.dev.yml
-CMD ["./entrypoint-dev.sh"]
+CMD ["go", "run", "./cmd/gnotus", "serve"]
