@@ -1,7 +1,7 @@
 /*
  * Global stylesheet entry point.
  *
- * The backend inlines the @import rules below into a single bundle served at
+ * The server inlines the @import rules below into a single bundle served at
  * /_static/gnotus.css.
  *
  * Theme, base and component styles live in cascade layers, so the unlayered

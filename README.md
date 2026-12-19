@@ -78,13 +78,13 @@ The recommended way to install Gnotus is with Docker Compose.
    # GNOTUS_BASE_URL is the base URL of your Gnotus instance.
    # If you are serving Gnotus on a public domain, set this to your domain name.
    GNOTUS_BASE_URL=https://my.domain.com
-   # The secret key for the backend.
+   # The secret key for signing logins.
    # This must be changed to a long, securely generated random string,
    # for example the output of `openssl rand -base64 32`.
    SECRET_KEY=your-secret-key
    ```
 
-   The backend accepts other settings as environment variables prefixed with `GNOTUS_`
+   Gnotus accepts other settings as environment variables prefixed with `GNOTUS_`
    (see `internal/config/config.go` for the available options).
    Add them to the `environment` section of the `gnotus` service in `compose.yml`.
 
