@@ -15,22 +15,11 @@ import (
 // Hex colors with 3, 4, 6 or 8 digits
 var hexColorRE = regexp.MustCompile(`^#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$`)
 
-// pyRepr quotes a string like Python's repr().
-func pyRepr(s string) string {
-	q := "'"
-	if strings.Contains(s, "'") && !strings.Contains(s, `"`) {
-		q = `"`
-	}
-	r := strings.NewReplacer(`\`, `\\`, "\n", `\n`, "\r", `\r`, "\t", `\t`, q, `\`+q)
-	return q + r.Replace(s) + q
-}
-
 // color gets an optional hex color field.
 func (f *fields) color(name string) *string {
 	s := f.OptString(name, 0, 0)
 	if s != nil && !hexColorRE.MatchString(*s) {
-		f.p.add("color", f.loc(name), pyRepr(*s)+" is not a hex color such as #4A90E2", *s,
-			map[string]any{"value": pyRepr(*s)})
+		f.p.add(name, "must be a hex color like #4A90E2")
 		return nil
 	}
 	return s

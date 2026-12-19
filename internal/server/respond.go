@@ -61,14 +61,14 @@ func respondError(w http.ResponseWriter, r *http.Request, err error) {
 		return
 	}
 	if ve, ok := errors.AsType[validationErrors](err); ok {
-		writeError(w, http.StatusUnprocessableEntity, []map[string]any(ve))
+		writeError(w, http.StatusUnprocessableEntity, ve.Error())
 		return
 	}
 	slog.Error("Request failed", "method", r.Method, "path", r.URL.Path, "error", err)
 	http.Error(w, "Internal Server Error", http.StatusInternalServerError)
 }
 
-// jsonTime formats times like Pydantic: "2025-06-14T22:50:45.397159Z",
+// jsonTime formats times in UTC with microseconds, like "2025-06-14T22:50:45.397159Z",
 // without the fraction if it's zero.
 type jsonTime time.Time
 

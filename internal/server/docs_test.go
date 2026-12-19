@@ -61,12 +61,8 @@ func TestCreateDocRequiresParent(t *testing.T) {
 	c := env.client().loginAs(env.admin())
 	resp := c.post("/api/docs/", map[string]any{"title": "Test Document", "slug": "test-document"})
 	resp.expectStatus(http.StatusUnprocessableEntity)
-	detail := resp.Detail().([]any)[0].(map[string]any)
-	if !reflect.DeepEqual(detail["loc"], []any{"body", "parent_id"}) {
-		t.Fatalf("loc %v", detail["loc"])
-	}
-	if detail["msg"] != "Field required" {
-		t.Fatalf("msg %v", detail["msg"])
+	if resp.Detail() != "parent_id: is required" {
+		t.Fatalf("detail %v", resp.Detail())
 	}
 }
 

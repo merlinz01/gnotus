@@ -41,14 +41,13 @@ func (f *fields) role(name string, required bool) *store.Role {
 	if !ok || (!required && v.isNull()) {
 		return nil
 	}
-	n, ok := f.p.parseInt(f.loc(name), v)
+	n, ok := f.p.parseInt(name, v)
 	role := store.Role(n)
 	if ok && role.Valid() {
 		return &role
 	}
 	if ok {
-		f.p.add("enum", f.loc(name), "Input should be 1, 2 or 3", v.input(),
-			map[string]any{"expected": "1, 2 or 3"})
+		f.p.add(name, "must be 1, 2 or 3")
 	}
 	return nil
 }

@@ -66,7 +66,8 @@ func generateStoragePath(extension string) string {
 	return hex.EncodeToString(b) + "." + extension
 }
 
-// The media types of file extensions, as Python's mimetypes module gives them
+// The media types of common file extensions, which mime.TypeByExtension would
+// get from the system's files, which the Docker image doesn't have
 var mediaTypes = map[string]string{
 	"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "gif": "image/gif",
 	"bmp": "image/bmp", "webp": "image/webp", "svg": "image/svg+xml", "ico": "image/vnd.microsoft.icon",
@@ -89,13 +90,9 @@ func guessMediaType(filename string) string {
 	return strings.TrimSpace(t)
 }
 
-// formatMB formats a size in megabytes like Python formats a float: "10.0".
+// formatMB formats a size in megabytes, like "10" or "2.5".
 func formatMB(size int64) string {
-	s := strconv.FormatFloat(float64(size)/(1024*1024), 'f', -1, 64)
-	if !strings.Contains(s, ".") {
-		s += ".0"
-	}
-	return s
+	return strconv.FormatFloat(float64(size)/(1024*1024), 'f', -1, 64)
 }
 
 func (s *Server) fileTooLarge() error {
@@ -128,7 +125,7 @@ func removeFormFiles(r *http.Request) {
 
 // formFields gets the fields of a multipart or URL-encoded form.
 func formFields(r *http.Request, p *params) *fields {
-	f := &fields{p: p, where: "body", values: map[string]value{}}
+	f := &fields{p: p, values: map[string]value{}}
 	for k, vs := range r.PostForm {
 		if len(vs) > 0 {
 			f.values[k] = value{str: vs[len(vs)-1], isForm: true}
@@ -144,7 +141,7 @@ func (f *fields) formFile(r *http.Request, name string) *multipart.FileHeader {
 			return files[len(files)-1]
 		}
 	}
-	f.p.add("missing", f.loc(name), "Field required", f.missingInput(), nil)
+	f.p.add(name, "is required")
 	return nil
 }
 

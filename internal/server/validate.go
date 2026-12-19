@@ -5,40 +5,30 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"math"
 	"net/http"
 	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
-
-	"github.com/merlinz01/gnotus/internal/config"
 )
 
 // validationErrors are request validation errors, returned with status 422
-// in the format of FastAPI and Pydantic, which the Python version of Gnotus used:
-// {"detail": [{"type": ..., "loc": [...], "msg": ..., "input": ...}]}.
-type validationErrors []map[string]any
+// as {"detail": "name: message; other: message"}.
+type validationErrors []string
 
-func (v validationErrors) Error() string {
-	var msgs []string
-	for _, e := range v {
-		msgs = append(msgs, fmt.Sprint(e["msg"]))
-	}
-	return strings.Join(msgs, "; ")
-}
+func (v validationErrors) Error() string { return strings.Join(v, "; ") }
 
 // params reads and validates request parameters, collecting the errors.
 type params struct {
 	errs validationErrors
 }
 
-func (p *params) add(typ string, loc []any, msg string, input any, ctx map[string]any) {
-	e := map[string]any{"type": typ, "loc": loc, "msg": msg, "input": input}
-	if ctx != nil {
-		e["ctx"] = ctx
+// add adds an error about the named field, or about the request if the name is empty.
+func (p *params) add(name, msg string) {
+	if name != "" {
+		msg = name + ": " + msg
 	}
-	p.errs = append(p.errs, e)
+	p.errs = append(p.errs, msg)
 }
 
 // err gets the validation errors, or nil if there were none.
@@ -49,48 +39,37 @@ func (p *params) err() error {
 	return p.errs
 }
 
-// value is a JSON value or a form or query parameter, which is a string.
+// value is a JSON value, or a form or query parameter, which is a string.
 type value struct {
 	raw    json.RawMessage
 	str    string
 	isForm bool
 }
 
-func (v value) input() any {
-	if v.isForm {
-		return v.str
-	}
-	var x any
-	_ = json.Unmarshal(v.raw, &x) // Already checked to be valid JSON
-	return x
-}
-
 func (v value) isNull() bool {
 	return !v.isForm && string(v.raw) == "null"
 }
 
-func (p *params) parseString(loc []any, v value) (string, bool) {
+func (p *params) parseString(name string, v value) (string, bool) {
 	if v.isForm {
 		return v.str, true
 	}
 	var s string
 	if err := json.Unmarshal(v.raw, &s); err != nil {
-		p.add("string_type", loc, "Input should be a valid string", v.input(), nil)
+		p.add(name, "must be a string")
 		return "", false
 	}
 	return s, true
 }
 
-func (p *params) checkLength(loc []any, s string, minLen, maxLen int) bool {
+func (p *params) checkLength(name string, s string, minLen, maxLen int) bool {
 	n := utf8.RuneCountInString(s)
 	if minLen > 0 && n < minLen {
-		p.add("string_too_short", loc, fmt.Sprintf("String should have at least %d %s",
-			minLen, plural(minLen, "character")), s, map[string]any{"min_length": minLen})
+		p.add(name, fmt.Sprintf("must be at least %d %s long", minLen, plural(minLen, "character")))
 		return false
 	}
 	if maxLen > 0 && n > maxLen {
-		p.add("string_too_long", loc, fmt.Sprintf("String should have at most %d %s",
-			maxLen, plural(maxLen, "character")), s, map[string]any{"max_length": maxLen})
+		p.add(name, fmt.Sprintf("must be at most %d %s long", maxLen, plural(maxLen, "character")))
 		return false
 	}
 	return true
@@ -103,72 +82,41 @@ func plural(n int, word string) string {
 	return word + "s"
 }
 
-func (p *params) parseInt(loc []any, v value) (int64, bool) {
-	var s string
-	if v.isForm {
-		s = v.str
-	} else {
+func (p *params) parseInt(name string, v value) (int64, bool) {
+	s := v.str
+	if !v.isForm {
+		// Only a JSON number, not a string, even one like "5"
 		var x any
 		dec := json.NewDecoder(bytes.NewReader(v.raw))
 		dec.UseNumber()
-		if dec.Decode(&x) != nil {
-			x = nil
-		}
-		switch n := x.(type) {
-		case json.Number:
-			if i, err := n.Int64(); err == nil {
-				return i, true
-			}
-			if f, err := n.Float64(); err == nil && f == math.Trunc(f) && math.Abs(f) < 1<<53 {
-				return int64(f), true
-			}
-			p.add("int_from_float", loc,
-				"Input should be a valid integer, got a number with a fractional part", v.input(), nil)
-			return 0, false
-		case string:
-			s = n
-		default:
-			p.add("int_type", loc, "Input should be a valid integer", v.input(), nil)
+		_ = dec.Decode(&x) // Already checked to be valid JSON
+		n, ok := x.(json.Number)
+		if !ok {
+			p.add(name, "must be an integer")
 			return 0, false
 		}
+		s = n.String()
 	}
-	i, err := strconv.ParseInt(strings.TrimSpace(s), 10, 64)
+	i, err := strconv.ParseInt(s, 10, 64)
 	if err != nil {
-		p.add("int_parsing", loc,
-			"Input should be a valid integer, unable to parse string as an integer", v.input(), nil)
+		p.add(name, "must be an integer")
 		return 0, false
 	}
 	return i, true
 }
 
-func (p *params) parseBool(loc []any, v value) (bool, bool) {
-	var s string
+func (p *params) parseBool(name string, v value) (bool, bool) {
 	if v.isForm {
-		s = v.str
-	} else {
-		var x any
-		if json.Unmarshal(v.raw, &x) != nil {
-			x = nil
-		}
-		switch b := x.(type) {
-		case bool:
-			return b, true
-		case float64:
-			if b == 0 || b == 1 {
-				return b == 1, true
-			}
-			p.add("bool_parsing", loc, "Input should be a valid boolean, unable to interpret input", v.input(), nil)
-			return false, false
-		case string:
-			s = b
-		default:
-			p.add("bool_type", loc, "Input should be a valid boolean", v.input(), nil)
+		b, err := strconv.ParseBool(v.str)
+		if err != nil {
+			p.add(name, "must be true or false")
 			return false, false
 		}
+		return b, true
 	}
-	b, err := config.ParseBool(s)
-	if err != nil {
-		p.add("bool_parsing", loc, "Input should be a valid boolean, unable to interpret input", v.input(), nil)
+	var b bool
+	if err := json.Unmarshal(v.raw, &b); err != nil {
+		p.add(name, "must be true or false")
 		return false, false
 	}
 	return b, true
@@ -178,13 +126,10 @@ func (p *params) parseBool(loc []any, v value) (bool, bool) {
 // or the query parameters.
 type fields struct {
 	p      *params
-	where  string // "body" or "query"
 	values map[string]value
 	// Set when the body couldn't be read, so the fields aren't checked
 	invalid bool
 }
-
-func (f *fields) loc(name string) []any { return []any{f.where, name} }
 
 func (f *fields) get(name string, required bool) (value, bool) {
 	if f.invalid {
@@ -193,22 +138,11 @@ func (f *fields) get(name string, required bool) (value, bool) {
 	v, ok := f.values[name]
 	if !ok {
 		if required {
-			f.p.add("missing", f.loc(name), "Field required", f.missingInput(), nil)
+			f.p.add(name, "is required")
 		}
 		return value{}, false
 	}
 	return v, true
-}
-
-func (f *fields) missingInput() any {
-	if f.where == "query" {
-		return nil
-	}
-	input := map[string]any{}
-	for k, v := range f.values {
-		input[k] = v.input()
-	}
-	return input
 }
 
 // String gets a required string field.
@@ -217,9 +151,9 @@ func (f *fields) String(name string, minLen, maxLen int) string {
 	if !ok {
 		return ""
 	}
-	s, ok := f.p.parseString(f.loc(name), v)
+	s, ok := f.p.parseString(name, v)
 	if ok {
-		f.p.checkLength(f.loc(name), s, minLen, maxLen)
+		f.p.checkLength(name, s, minLen, maxLen)
 	}
 	return s
 }
@@ -230,8 +164,8 @@ func (f *fields) OptString(name string, minLen, maxLen int) *string {
 	if !ok || v.isNull() {
 		return nil
 	}
-	s, ok := f.p.parseString(f.loc(name), v)
-	if !ok || !f.p.checkLength(f.loc(name), s, minLen, maxLen) {
+	s, ok := f.p.parseString(name, v)
+	if !ok || !f.p.checkLength(name, s, minLen, maxLen) {
 		return nil
 	}
 	return &s
@@ -243,7 +177,7 @@ func (f *fields) Int(name string) int64 {
 	if !ok {
 		return 0
 	}
-	i, _ := f.p.parseInt(f.loc(name), v)
+	i, _ := f.p.parseInt(name, v)
 	return i
 }
 
@@ -253,7 +187,7 @@ func (f *fields) OptInt(name string) *int64 {
 	if !ok || v.isNull() || (v.isForm && v.str == "") {
 		return nil
 	}
-	i, ok := f.p.parseInt(f.loc(name), v)
+	i, ok := f.p.parseInt(name, v)
 	if !ok {
 		return nil
 	}
@@ -266,7 +200,7 @@ func (f *fields) Bool(name string) bool {
 	if !ok {
 		return false
 	}
-	b, _ := f.p.parseBool(f.loc(name), v)
+	b, _ := f.p.parseBool(name, v)
 	return b
 }
 
@@ -276,7 +210,7 @@ func (f *fields) OptBool(name string) *bool {
 	if !ok || v.isNull() {
 		return nil
 	}
-	b, ok := f.p.parseBool(f.loc(name), v)
+	b, ok := f.p.parseBool(name, v)
 	if !ok {
 		return nil
 	}
@@ -289,18 +223,13 @@ func (f *fields) Literal(name string, required bool, choices ...string) (string,
 	if !ok || v.isNull() {
 		return "", false
 	}
-	s, ok := f.p.parseString(f.loc(name), v)
+	s, ok := f.p.parseString(name, v)
 	if ok {
 		if slices.Contains(choices, s) {
 			return s, true
 		}
 	}
-	quoted := make([]string, len(choices))
-	for i, c := range choices {
-		quoted[i] = "'" + c + "'"
-	}
-	f.p.add("literal_error", f.loc(name), "Input should be "+joinChoices(quoted), v.input(),
-		map[string]any{"expected": joinChoices(quoted)})
+	f.p.add(name, "must be "+joinChoices(choices))
 	return "", false
 }
 
@@ -314,27 +243,14 @@ func joinChoices(choices []string) string {
 
 // readJSON reads a JSON object from the request body.
 func readJSON(r *http.Request, p *params) *fields {
-	f := &fields{p: p, where: "body", values: map[string]value{}, invalid: true}
+	f := &fields{p: p, values: map[string]value{}, invalid: true}
 	data, err := io.ReadAll(io.LimitReader(r.Body, 32<<20))
 	if err != nil {
-		p.add("json_invalid", []any{"body", 0}, "JSON decode error", map[string]any{}, nil)
-		return f
-	}
-	if len(bytes.TrimSpace(data)) == 0 {
-		p.add("missing", []any{"body"}, "Field required", nil, nil)
-		return f
+		return f.bodyError()
 	}
 	var raw map[string]json.RawMessage
-	if err := json.Unmarshal(data, &raw); err != nil {
-		var x any
-		if json.Unmarshal(data, &x) == nil {
-			p.add("model_attributes_type", []any{"body"},
-				"Input should be a valid dictionary or object to extract fields from", x, nil)
-		} else {
-			p.add("json_invalid", []any{"body", 0}, "JSON decode error", map[string]any{},
-				map[string]any{"error": err.Error()})
-		}
-		return f
+	if err := json.Unmarshal(data, &raw); err != nil || raw == nil {
+		return f.bodyError()
 	}
 	for k, v := range raw {
 		f.values[k] = value{raw: v}
@@ -343,9 +259,14 @@ func readJSON(r *http.Request, p *params) *fields {
 	return f
 }
 
+func (f *fields) bodyError() *fields {
+	f.p.add("", "the request body must be a JSON object")
+	return f
+}
+
 // queryFields gets the query parameters.
 func queryFields(r *http.Request, p *params) *fields {
-	f := &fields{p: p, where: "query", values: map[string]value{}}
+	f := &fields{p: p, values: map[string]value{}}
 	for k, vs := range r.URL.Query() {
 		if len(vs) > 0 {
 			f.values[k] = value{str: vs[len(vs)-1], isForm: true}
@@ -356,13 +277,9 @@ func queryFields(r *http.Request, p *params) *fields {
 
 // pathInt gets an integer path parameter.
 func pathInt(r *http.Request, name string) (int64, error) {
-	s := r.PathValue(name)
-	i, err := strconv.ParseInt(s, 10, 64)
+	i, err := strconv.ParseInt(r.PathValue(name), 10, 64)
 	if err != nil {
-		return 0, validationErrors{{
-			"type": "int_parsing", "loc": []any{"path", name},
-			"msg": "Input should be a valid integer, unable to parse string as an integer", "input": s,
-		}}
+		return 0, validationErrors{name + ": must be an integer"}
 	}
 	return i, nil
 }

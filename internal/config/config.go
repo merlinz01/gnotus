@@ -253,7 +253,7 @@ func (s *Settings) apply(values map[string]string) error {
 	return s.Validate()
 }
 
-// ParseBool parses a boolean like Pydantic does.
+// ParseBool parses a boolean setting: 1, true, t, yes, y or on, or 0, false, f, no, n or off.
 func ParseBool(raw string) (bool, error) {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
 	case "1", "true", "t", "yes", "y", "on":

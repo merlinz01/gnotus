@@ -61,30 +61,17 @@ func TestUpdateConfigValidColors(t *testing.T) {
 }
 
 func TestUpdateConfigInvalidColors(t *testing.T) {
-	for _, tc := range []struct{ color, repr string }{
-		{"", `''`},
-		{"red", `'red'`},
-		{"#12345", `'#12345'`},
-		{"#ggg", `'#ggg'`},
-		{"4A90E2", `'4A90E2'`},
-		{"#4A90E2; color: red", `'#4A90E2; color: red'`},
-		{"#abc\n", `'#abc\n'`},
-	} {
-		t.Run(strings.ReplaceAll(tc.repr, "#", ""), func(t *testing.T) {
+	for _, color := range []string{"", "red", "#12345", "#ggg", "4A90E2", "#4A90E2; color: red", "#abc\n"} {
+		t.Run(strings.ReplaceAll(color, "#", ""), func(t *testing.T) {
 			env := newTestEnv(t)
 			if err := env.db.SetSetting(t.Context(), "primary_color", "#111111"); err != nil {
 				t.Fatal(err)
 			}
 			c := env.client().loginAs(env.admin())
-			resp := c.put("/api/config", map[string]any{"site_name": "New Name", "primary_color": tc.color}).
+			resp := c.put("/api/config", map[string]any{"site_name": "New Name", "primary_color": color}).
 				expectStatus(http.StatusUnprocessableEntity)
-			detail, ok := resp.Detail().([]any)
-			if !ok || len(detail) == 0 {
-				t.Fatalf("unexpected detail %s", resp.Body)
-			}
-			want := tc.repr + " is not a hex color such as #4A90E2"
-			if msg := detail[0].(map[string]any)["msg"]; msg != want {
-				t.Fatalf("msg is %q, want %q", msg, want)
+			if want := "primary_color: must be a hex color like #4A90E2"; resp.Detail() != want {
+				t.Fatalf("detail is %v, want %q", resp.Detail(), want)
 			}
 			// Nothing is changed
 			if v := configSetting(t, env, "primary_color"); v != "#111111" {

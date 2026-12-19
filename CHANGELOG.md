@@ -7,6 +7,13 @@ and Gnotus follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- API validation errors are a single message, like
+  `{"detail": "parent_id: must be an integer"}`, in place of a list of objects in Pydantic's format,
+  and no longer repeat the values sent. JSON values must have the right type:
+  numbers in strings like `"5"` and booleans like `1` or `"yes"` are no longer accepted.
+
 ### Removed
 
 - The image is no longer also published as `merlinz01/gnotus-backend`, whose last version is 0.3.0.

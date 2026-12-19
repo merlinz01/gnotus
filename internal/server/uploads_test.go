@@ -115,12 +115,7 @@ func TestCreateUploadExceedsMaxSize(t *testing.T) {
 	resp := env.client().loginAs(env.admin()).post("/api/uploads/",
 		uploadsForm("largeupload.png", "largeupload.png", large, "image/png"))
 	resp.expectStatus(http.StatusBadRequest)
-	// Python formats the size in MB as a float, e.g. "10.0"
-	mb := fmt.Sprintf("%v", float64(maxSize)/(1024*1024))
-	if !strings.Contains(mb, ".") {
-		mb += ".0"
-	}
-	uploadsExpectDetail(t, resp, "File size exceeds the maximum limit of "+mb+" MB")
+	uploadsExpectDetail(t, resp, "File size exceeds the maximum limit of 10 MB")
 }
 
 func TestDownloadUpload(t *testing.T) {
