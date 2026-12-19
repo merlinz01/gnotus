@@ -264,14 +264,47 @@ SOFTWARE. */
   width: 75%;
 }
 
-/* Checkboxes */
-.gnotus-content input[type='checkbox'],
-.gnotus-content input[type='radio'] {
-  display: inline-block;
+/* Task lists: the checkbox takes the place of the bullet */
+.gnotus-content li:has(> input[type='checkbox']:first-child),
+.gnotus-content li:has(> p:first-child > input[type='checkbox']:first-child) {
+  list-style-type: none;
 }
 
-.gnotus-content input[type='checkbox'] + label,
-.gnotus-content input[type='radio'] + label {
+.gnotus-content li > input[type='checkbox']:first-child,
+.gnotus-content li > p:first-child > input[type='checkbox']:first-child {
+  margin: 0 0.25em 0.2em -1.4em;
+  vertical-align: middle;
+}
+
+/* Checkboxes, which are read-only. Browsers fade disabled ones out, so
+   they're drawn here to stay readable. */
+.gnotus-content input[type='checkbox'] {
+  display: inline-grid;
+  place-content: center;
+  width: 1em;
+  height: 1em;
+  border: 1px solid color-mix(in oklab, var(--color-base-content) 50%, transparent);
+  border-radius: 0.2em;
+  vertical-align: middle;
+  appearance: none;
+}
+
+.gnotus-content input[type='checkbox']:checked {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary);
+}
+
+/* The tick */
+.gnotus-content input[type='checkbox']:checked::before {
+  content: '';
+  width: 0.3em;
+  height: 0.55em;
+  border: solid var(--color-primary-content);
+  border-width: 0 0.15em 0.15em 0;
+  transform: translateY(-0.05em) rotate(45deg);
+}
+
+.gnotus-content input[type='checkbox'] + label {
   display: inline-block;
   font-weight: normal;
   position: relative;

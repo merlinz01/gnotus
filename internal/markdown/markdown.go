@@ -34,7 +34,7 @@ type Subtitle struct {
 var md = newMarkdown()
 
 // newMarkdown creates a CommonMark renderer with GitHub's tables,
-// strikethrough and autolinks. Indented code blocks are disabled, so that
+// strikethrough, autolinks and task lists. Indented code blocks are disabled, so that
 // indented text isn't shown as code by accident; fenced code blocks still work.
 func newMarkdown() goldmark.Markdown {
 	codeBlockType := reflect.TypeOf(parser.NewCodeBlockParser())
@@ -59,6 +59,7 @@ func newMarkdown() goldmark.Markdown {
 			// The sanitizer removes style attributes, so the alignment goes in align
 			extension.NewTable(extension.WithTableCellAlignMethod(extension.TableCellAlignAttribute)),
 			extension.Linkify,
+			extension.TaskList,
 		),
 		goldmark.WithRendererOptions(
 			ghtml.WithUnsafe(), // Raw HTML is sanitized afterwards
@@ -191,6 +192,9 @@ func newPolicy() *bluemonday.Policy {
 	p.AllowAttrs("align", "char", "charoff").OnElements("tbody", "tfoot", "thead", "tr")
 	p.AllowAttrs("align", "char", "charoff", "colspan", "headers", "rowspan").OnElements("td", "th")
 	p.AllowAttrs("scope").OnElements("th")
+	// Task list checkboxes, which Render makes read-only
+	p.AllowAttrs("type").Matching(regexp.MustCompile(`^checkbox$`)).OnElements("input")
+	p.AllowAttrs("checked", "disabled").OnElements("input")
 	p.AllowURLSchemes(
 		"bitcoin", "ftp", "ftps", "geo", "http", "https", "im", "irc", "ircs", "magnet", "mailto",
 		"mms", "mx", "news", "nntp", "openpgp4fpr", "sip", "sms", "smsto", "ssh", "tel", "url",
@@ -217,12 +221,29 @@ func Render(source string) (string, []Subtitle) {
 	nodes := parseFragment(policy.SanitizeBytes(buf.Bytes()))
 	subtitles := []Subtitle{}
 	hashes := map[string]bool{}
+	var inputs []*html.Node
 	for _, n := range nodes {
 		walk(n, func(n *html.Node) {
 			if n.Type == html.ElementNode && n.DataAtom == atom.A && !hasClass(n, "heading-anchor") {
 				setAttr(n, "rel", "noopener noreferrer")
 			}
+			if n.Type == html.ElementNode && n.DataAtom == atom.Input {
+				inputs = append(inputs, n)
+			}
 		})
+	}
+	// Only read-only checkboxes are kept; an input in raw HTML that doesn't
+	// say it's a checkbox would be a text box
+	for _, n := range inputs {
+		if getAttr(n, "type") != "checkbox" {
+			if n.Parent != nil {
+				n.Parent.RemoveChild(n)
+			} else {
+				nodes = slices.DeleteFunc(nodes, func(m *html.Node) bool { return m == n })
+			}
+			continue
+		}
+		setAttr(n, "disabled", "")
 	}
 	for _, n := range nodes {
 		walk(n, func(n *html.Node) {

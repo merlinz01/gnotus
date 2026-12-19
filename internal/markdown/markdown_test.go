@@ -29,8 +29,9 @@ func TestRenderMatchesPython(t *testing.T) {
 	}
 	for _, c := range cases {
 		html, subtitles := Render(c.Markdown)
-		// Unlike the Python version's, table cells keep their alignment
-		if normalizeHTML(withoutCellAlignment(html)) != normalizeHTML(c.HTML) {
+		// Unlike the Python version's, table cells keep their alignment, and
+		// task lists have checkboxes
+		if normalizeHTML(withoutTaskCheckboxes(withoutCellAlignment(html))) != normalizeHTML(c.HTML) {
 			t.Errorf("Render(%q):\n got: %s\nwant: %s", c.Markdown, html, c.HTML)
 		}
 		if c.Subtitles == nil {
@@ -48,6 +49,11 @@ func TestRenderMatchesPython(t *testing.T) {
 var cellAlignment = regexp.MustCompile(`(<t[hd]) align="(left|center|right)"`)
 
 func withoutCellAlignment(html string) string { return cellAlignment.ReplaceAllString(html, "$1") }
+
+var taskCheckboxes = strings.NewReplacer(`<input disabled="" type="checkbox"/> `, "[ ] ",
+	`<input checked="" disabled="" type="checkbox"/> `, "[x] ")
+
+func withoutTaskCheckboxes(html string) string { return taskCheckboxes.Replace(html) }
 
 var spaceBetweenTags = regexp.MustCompile(`>\s+<`)
 
@@ -112,6 +118,25 @@ func TestTableAlignment(t *testing.T) {
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("no %s in %s", want, html)
+		}
+	}
+}
+
+func TestTaskList(t *testing.T) {
+	cases := map[string]string{
+		"- [ ] todo\n- [x] done\n- not a task": `<ul><li><input disabled="" type="checkbox"/> todo</li>` +
+			`<li><input checked="" disabled="" type="checkbox"/> done</li><li>not a task</li></ul>`,
+		"- [ ] loose\n\n- [X] task": `<ul><li><p><input disabled="" type="checkbox"/> loose</p></li>` +
+			`<li><p><input checked="" disabled="" type="checkbox"/> task</p></li></ul>`,
+		// Raw HTML checkboxes can't be ticked either, and other inputs are removed
+		`<p><input type="checkbox" checked> a <input> b <input type="text" checked> c</p>`: `<p>` +
+			`<input checked="" disabled="" type="checkbox"/> a  b  c</p>`,
+		`<input checked>`: ``,
+	}
+	for source, want := range cases {
+		html, _ := Render(source)
+		if normalizeHTML(html) != normalizeHTML(want) {
+			t.Errorf("Render(%q):\n got: %s\nwant: %s", source, html, want)
 		}
 	}
 }

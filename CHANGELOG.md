@@ -17,6 +17,9 @@ and Gnotus follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Single sign-on with an OpenID Connect provider, like Authentik, Keycloak or Google,
   set up with the `GNOTUS_OIDC_*` settings. Existing users log in with it when their username
   matches the provider's; see [Single sign-on](docs/configuration.md#single-sign-on).
+- Task lists, like `- [ ] To do` and `- [x] Done`, show checkboxes in place of the bullets,
+  as on GitHub. The checkboxes can't be ticked on the page; edit the document to change them.
+  Documents saved before show them once they're saved again.
 - `gnotus sample-db` creates a new database with fictional sample users, documents, revisions,
   uploads and a share link, for trying out or testing Gnotus.
 
