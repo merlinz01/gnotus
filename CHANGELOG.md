@@ -7,6 +7,23 @@ and Gnotus follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-19
+
+This release hardens the Docker image and changes `compose.yml` to match.
+To upgrade, make sure `SECRET_KEY` in `.env` is at least 16 characters long,
+then run these commands in your deployment's directory:
+
+```bash
+docker compose down
+curl -L https://raw.githubusercontent.com/merlinz01/gnotus/main/compose.yml -o compose.yml
+docker compose up -d
+```
+
+If you added settings to the `gnotus` service's `environment` in `compose.yml`,
+like `GNOTUS_FRAME_ANCESTORS`, add them to the new one before starting it.
+To keep your own `compose.yml` instead, change its image tag to `0.3`
+and make the changes to it described below.
+
 ### Added
 
 - `gnotus backup` copies the database, even while the server is running.
@@ -77,6 +94,7 @@ The first versioned release.
   to a file like `data/gnotus.db.backup-20260102-150405`.
 - `gnotus version` prints the version, which the server also logs when it starts.
 
-[Unreleased]: https://github.com/merlinz01/gnotus/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/merlinz01/gnotus/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/merlinz01/gnotus/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/merlinz01/gnotus/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/merlinz01/gnotus/releases/tag/v0.1.0

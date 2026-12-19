@@ -2,7 +2,7 @@ name: gnotus
 
 services:
   gnotus:
-    image: docker.io/merlinz01/gnotus:0.2
+    image: docker.io/merlinz01/gnotus:0.3
     restart: unless-stopped
     # Only /data and /tmp can be written to. The server needs root's CHOWN,
     # SETUID and SETGID capabilities only until it switches to its own user.
