@@ -320,6 +320,9 @@ func (s *Server) csrfCookieAttrs() string {
 	if s.settings.CSRFCookieDomain != "" {
 		attrs += "; Domain=" + s.settings.CSRFCookieDomain
 	}
+	if s.settings.SessionHTTPSOnly {
+		attrs += "; Secure"
+	}
 	return attrs
 }
 

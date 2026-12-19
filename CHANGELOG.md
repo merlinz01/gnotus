@@ -51,6 +51,7 @@ and Gnotus follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   which are still limited to 32 MB. Before, anyone could send 32 MB to log in or search,
   which the server read into memory.
 - Share link tokens are left out of the logs, so anyone who can read the logs can't use them.
+- The CSRF cookie is only sent over HTTPS when `GNOTUS_SESSION_HTTPS_ONLY` is on, as the login cookie is.
 
 ## [0.3.0] - 2026-12-19
 

@@ -4,6 +4,8 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+
+	"github.com/merlinz01/gnotus/internal/config"
 )
 
 func TestCSRFProtectedEndpoint(t *testing.T) {
@@ -44,6 +46,18 @@ func TestCSRFCookieSetOnPagesAndAPI(t *testing.T) {
 		resp := c.get(path)
 		if !strings.Contains(csrfSetCookie(resp), "csrftoken=") {
 			t.Fatalf("%s: no CSRF cookie set: %q", path, csrfSetCookie(resp))
+		}
+	}
+}
+
+func TestCSRFCookieSecure(t *testing.T) {
+	for _, httpsOnly := range []bool{true, false} {
+		env := newTestEnv(t, func(s *config.Settings) { s.SessionHTTPSOnly = httpsOnly })
+		c := env.client()
+		c.clearCookies()
+		cookie := csrfSetCookie(c.get("/_login"))
+		if !strings.Contains(cookie, "csrftoken=") || strings.HasSuffix(cookie, "; Secure") != httpsOnly {
+			t.Fatalf("HTTPS only %v: CSRF cookie %q", httpsOnly, cookie)
 		}
 	}
 }
